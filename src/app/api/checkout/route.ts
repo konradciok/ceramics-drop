@@ -561,6 +561,13 @@ export async function POST(req: Request) {
       // — the guarded release frees the hold only in the first case.
       const released = await releaseOwnHold();
       if (released === 'live_order') {
+        // order_conflict, not the generic branch's checkout_in_progress, on
+        // purpose: idempotency_error means THIS request's PI params differ
+        // from the ones the key already holds, so a retry on the kept
+        // attemptId can never replay. It would repeat the mismatch, read the
+        // now-pending order and land in order_conflict above anyway. After
+        // the reset, a fresh attempt that overlaps the twin's pieces gets 409
+        // unavailable: the twin (another tab) is checking those pieces out.
         return respond({ error: 'order_conflict' }, { status: 409 });
       }
       if (released === 'failed') {
@@ -746,9 +753,17 @@ export async function POST(req: Request) {
       // The hold cannot be proven. Keep the order and the PI (a twin may be
       // handing this PI to the buyer); 409 keeps the attemptId, so a retry
       // replays and confirms again.
+      Sentry.captureMessage('checkout_hold_confirm_failed', { level: 'warning', extra: { order_id: orderId, replay } });
       return respond({ error: 'checkout_in_progress' }, { status: 409 });
     }
     if (hold.conflicts.length > 0) {
+      // The race this confirmation guards against, observed: the hold was
+      // freed between the reservation and the orders insert (a same-attempt
+      // twin, or an expired TTL) and someone else holds a piece now.
+      Sentry.captureMessage('checkout_hold_lost', {
+        level: 'warning',
+        extra: { order_id: orderId, replay, conflicts: hold.conflicts },
+      });
       if (!replay) {
         // This request created the order: undo it like the other rollbacks.
         // Mark it failed FIRST, and only while it is still pending: a replay

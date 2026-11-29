@@ -1154,6 +1154,10 @@ describe('POST /api/checkout', () => {
       expect(updateOrderStatusGuard).toHaveBeenCalledWith({ status: 'failed' }, 'status', 'pending');
       expect(releaseHold).toHaveBeenCalledWith(...RELEASE_OWN_HOLD);
       expect(sendCheckoutStartedEvent).not.toHaveBeenCalled();
+      expect(sentryCaptureMessage).toHaveBeenCalledWith('checkout_hold_lost', {
+        level: 'warning',
+        extra: { order_id: VALID_ATTEMPT_ID, replay: false, conflicts: ['k01'] },
+      });
     });
 
     it('hold lost: the order is marked failed BEFORE the PI is canceled (a replay can no longer pass its pending refresh)', async () => {
@@ -1233,6 +1237,10 @@ describe('POST /api/checkout', () => {
       expect(cancelPaymentIntent).not.toHaveBeenCalled();
       expect(updateOrderStatus).not.toHaveBeenCalledWith({ status: 'failed' }, 'id', VALID_ATTEMPT_ID);
       expect(releaseHold).not.toHaveBeenCalled();
+      expect(sentryCaptureMessage).toHaveBeenCalledWith('checkout_hold_confirm_failed', {
+        level: 'warning',
+        extra: { order_id: VALID_ATTEMPT_ID, replay: false },
+      });
     });
 
     it('replay that finds the hold lost → 409 unavailable, but never cancels the (possibly buyer-held) PI', async () => {
