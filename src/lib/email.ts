@@ -1,7 +1,8 @@
 /**
  * Transactional email for shipping labels (Resend REST API — fetch-based,
- * Workers-friendly). Branded HTML lives in published Resend templates; this
- * module supplies localised variables and PDF attachments.
+ * Workers-friendly). Every email is sent as inline HTML inside the shared
+ * shell (`emailShellHtml`, src/lib/email-layout.ts) with localised content
+ * and, for labels, PDF attachments.
  *
  * NOTE: the `from` domains must be verified in Resend (ciok.art).
  */
@@ -9,12 +10,11 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { formatLegacyPrintVariant, legacyPrintSku } from './legacy-print-lines';
 import { formatGiftCardAmount, type GiftCardTier } from './gift-cards';
 import {
-  RESEND_TEMPLATE_ALIASES,
   emailButton,
   emailDetailTable,
   emailMutedParagraph,
   emailParagraph,
-  resendTemplateHtml,
+  emailShellHtml,
 } from './email-layout';
 import { EMAIL, EMAIL_FROM } from './email-addresses';
 import { paymentBreakdownRows, type OrderPaymentBreakdown } from './payment-breakdown';
@@ -64,59 +64,20 @@ function toBase64(buf: ArrayBuffer): string {
 
 type ResendSendBody = Record<string, unknown>;
 
-/** Send via a published Resend template (variables pre-escaped by callers). */
-async function sendResendTemplate(params: {
-  apiKey: string;
-  from: string;
-  to: string[];
-  subject: string;
-  templateId: string;
-  variables: Record<string, string>;
-  attachments?: Array<{ filename: string; content: string }>;
-  signal?: AbortSignal;
-  /** M-27: Resend dedupes this key for 24 h — pass from claim-based senders so a retry after a timed-out-but-accepted request can't double-send. */
-  idempotencyKey?: string;
-}): Promise<{ id: string | null }> {
-  const body: ResendSendBody = {
-    from: params.from,
-    to: params.to,
-    reply_to: EMAIL.contact,
-    subject: params.subject,
-    template: {
-      id: params.templateId,
-      variables: params.variables,
-    },
-  };
-  if (params.attachments?.length) {
-    body.attachments = params.attachments;
-  }
-
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${params.apiKey}`,
-      'Content-Type': 'application/json',
-      ...(params.idempotencyKey ? { 'Idempotency-Key': params.idempotencyKey } : {}),
-    },
-    body: JSON.stringify(body),
-    ...(params.signal ? { signal: params.signal } : {}),
-  });
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    throw new Error(`Resend ${res.status}: ${detail.slice(0, 300)}`);
-  }
-  const json = (await res.json().catch(() => null)) as { id?: string } | null;
-  return { id: json?.id ?? null };
-}
-
-/** Send a one-off inline-HTML email (no published template needed). */
+/**
+ * Send one email as inline HTML through the Resend REST API.
+ *
+ * Every transactional email goes through here — none use a Resend dashboard
+ * template, whose variables are capped at 2,000 characters each (see
+ * `emailShellHtml`). Callers pass the full document, already escaped.
+ */
 async function sendResendHtml(params: {
   apiKey: string;
   from: string;
   to: string[];
   subject: string;
   html: string;
+  attachments?: Array<{ filename: string; content: string }>;
   /** M-27: Resend dedupes this key for 24 h — pass from claim-based senders so a retry after a timed-out-but-accepted request can't double-send. */
   idempotencyKey?: string;
 }): Promise<{ id: string | null }> {
@@ -127,6 +88,9 @@ async function sendResendHtml(params: {
     subject: params.subject,
     html: params.html,
   };
+  if (params.attachments?.length) {
+    body.attachments = params.attachments;
+  }
   // Bound the request so a hung Resend connection can't stall the webhook.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
@@ -217,13 +181,12 @@ export async function emailLabelToStudio(params: {
 
   const { subject, mainContent } = buildLabelToStudioEmail({ order });
 
-  await sendResendTemplate({
+  await sendResendHtml({
     apiKey: env.RESEND_API_KEY,
     from: EMAIL_FROM,
     to: [env.STUDIO_NOTIFY_EMAIL],
     subject,
-    templateId: RESEND_TEMPLATE_ALIASES.labelStudio,
-    variables: { MAIN_CONTENT: mainContent },
+    html: emailShellHtml(mainContent),
     attachments: [
       {
         filename: `etykieta-${order.id}.pdf`,
@@ -344,7 +307,7 @@ export async function emailNewOrderToStudio(params: {
     throw new Error('Resend not configured: RESEND_API_KEY / STUDIO_NOTIFY_EMAIL missing');
   }
   const { subject, mainContent } = buildNewOrderToStudioEmail({ order });
-  const html = resendTemplateHtml().replace('{{{MAIN_CONTENT}}}', mainContent);
+  const html = emailShellHtml(mainContent);
   await sendResendHtml({
     apiKey: env.RESEND_API_KEY,
     from: EMAIL_FROM,
@@ -399,7 +362,7 @@ export async function emailShowroomInterestToStudio(params: { interest: Showroom
     throw new Error('Resend not configured: RESEND_API_KEY / STUDIO_NOTIFY_EMAIL missing');
   }
   const { subject, mainContent } = buildShowroomInterestEmail(params);
-  const html = resendTemplateHtml().replace('{{{MAIN_CONTENT}}}', mainContent);
+  const html = emailShellHtml(mainContent);
   await sendResendHtml({ apiKey: env.RESEND_API_KEY, from: EMAIL_FROM, to: [env.STUDIO_NOTIFY_EMAIL], subject, html });
 }
 
@@ -462,7 +425,7 @@ export async function emailRefundFailedAlertToStudio(params: RefundFailedAlert):
     throw new Error('Resend not configured: RESEND_API_KEY / STUDIO_NOTIFY_EMAIL missing');
   }
   const { subject, mainContent } = buildRefundFailedAlertEmail(params);
-  const html = resendTemplateHtml().replace('{{{MAIN_CONTENT}}}', mainContent);
+  const html = emailShellHtml(mainContent);
   await sendResendHtml({ apiKey: env.RESEND_API_KEY, from: EMAIL_FROM, to: [env.STUDIO_NOTIFY_EMAIL], subject, html });
 }
 
@@ -523,7 +486,7 @@ export async function emailDisputeCreatedAlertToStudio(params: DisputeCreatedAle
     throw new Error('Resend not configured: RESEND_API_KEY / STUDIO_NOTIFY_EMAIL missing');
   }
   const { subject, mainContent } = buildDisputeCreatedAlertEmail(params);
-  const html = resendTemplateHtml().replace('{{{MAIN_CONTENT}}}', mainContent);
+  const html = emailShellHtml(mainContent);
   await sendResendHtml({ apiKey: env.RESEND_API_KEY, from: EMAIL_FROM, to: [env.STUDIO_NOTIFY_EMAIL], subject, html });
 }
 
@@ -574,7 +537,7 @@ export async function emailPrivateSaleDoublePaidAlertToStudio(
     throw new Error('Resend not configured: RESEND_API_KEY / STUDIO_NOTIFY_EMAIL missing');
   }
   const { subject, mainContent } = buildPrivateSaleDoublePaidAlertEmail(params);
-  const html = resendTemplateHtml().replace('{{{MAIN_CONTENT}}}', mainContent);
+  const html = emailShellHtml(mainContent);
   await sendResendHtml({
     apiKey: env.RESEND_API_KEY,
     from: EMAIL_FROM,
@@ -817,13 +780,12 @@ export async function emailReturnLabelToCustomer(params: {
   const loc = resolveLocale(params.locale);
   const { subject, mainContent } = buildReturnLabelEmail({ order, locale: params.locale });
 
-  await sendResendTemplate({
+  await sendResendHtml({
     apiKey: env.RESEND_API_KEY,
     from: EMAIL_FROM,
     to: [order.email],
     subject,
-    templateId: RESEND_TEMPLATE_ALIASES.returnLabel,
-    variables: { MAIN_CONTENT: mainContent },
+    html: emailShellHtml(mainContent),
     attachments: [
       {
         filename: `${I18N_RETURN[loc].filename}-${order.id}.pdf`,
@@ -972,22 +934,14 @@ export async function emailOrderConfirmationToCustomer(params: {
   if (!order.email) return { id: null };
 
   const { subject, mainContent } = buildOrderConfirmationEmail(params);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
-  try {
-    return await sendResendTemplate({
-      apiKey: env.RESEND_API_KEY,
-      from: EMAIL_FROM,
-      to: [order.email],
-      subject,
-      templateId: RESEND_TEMPLATE_ALIASES.shippingConfirmation,
-      variables: { MAIN_CONTENT: mainContent },
-      signal: controller.signal,
-      ...(params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : {}),
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+  return await sendResendHtml({
+    apiKey: env.RESEND_API_KEY,
+    from: EMAIL_FROM,
+    to: [order.email],
+    subject,
+    html: emailShellHtml(mainContent),
+    ...(params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : {}),
+  });
 }
 
 /**
@@ -1013,13 +967,12 @@ export async function emailShippingConfirmationToCustomer(params: {
 
   const { subject, mainContent } = buildShippingConfirmation(params);
 
-  await sendResendTemplate({
+  await sendResendHtml({
     apiKey: env.RESEND_API_KEY,
     from: EMAIL_FROM,
     to: [order.email],
     subject,
-    templateId: RESEND_TEMPLATE_ALIASES.shippingConfirmation,
-    variables: { MAIN_CONTENT: mainContent },
+    html: emailShellHtml(mainContent),
   });
 }
 
@@ -1130,7 +1083,7 @@ export function buildGiftCardDeliveryEmail(params: {
     emailMutedParagraph(t.signOff),
   ].join('');
 
-  const html = resendTemplateHtml().replace('{{{MAIN_CONTENT}}}', mainContent);
+  const html = emailShellHtml(mainContent);
   return { subject: t.subject(amountLabel), html };
 }
 
