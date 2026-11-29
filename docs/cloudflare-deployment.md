@@ -199,7 +199,7 @@ Same values as `.env.local`. Do **not** add GCP / GTM API secrets.
 
 The build vars above are **not** the runtime secrets. Server-only secrets are set per-environment with `wrangler secret put <NAME>` (or `.dev.vars` locally) — see `.env.example` for the authoritative list and inline notes. Beyond Stripe/Supabase/InPost, the **studio-email** flow needs:
 
-- `RESEND_API_KEY`, `STUDIO_NOTIFY_EMAIL` — transactional mail (shipping confirmations, studio notifications); Resend template aliases are wired in `src/lib/email-layout.ts`.
+- `RESEND_API_KEY`, `STUDIO_NOTIFY_EMAIL` — transactional mail (shipping confirmations, studio notifications); sent as inline HTML in the shell from `src/lib/email-layout.ts` (no Resend dashboard templates).
 - `RESEND_WEBHOOK_SECRET` — Svix signing secret for `/api/resend/webhook`; get from the Resend dashboard → Webhooks → signing secret. **Required after deploying PR #44** or the endpoint returns `500`.
 - `NEWSLETTER_CONFIRM_SECRET` — HMAC secret signing the newsletter double-opt-in confirm links (`openssl rand -hex 32`). Dedicated, fail-closed: `/api/newsletter` and `/api/newsletter/confirm` return `503` while unset. Optional `RESEND_NEWSLETTER_AUDIENCE_ID` only for Resend accounts still on legacy Audiences.
 - `CMS_PREVIEW_SECRET` — dedicated HMAC secret for admin draft-preview links (`openssl rand -hex 32`). Minting a preview link throws while unset; a PDP preview read fails closed to published/messages copy instead of 500ing.

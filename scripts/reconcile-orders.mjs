@@ -48,12 +48,6 @@ import { parseArgs } from 'node:util';
 const EMAIL_CONTACT = 'hej@ciok.art';
 const EMAIL_FROM = 'Anna Ciok Studio <sklep@ciok.art>';
 
-// ── Resend template aliases (mirrors src/lib/email-layout.ts) ─────────────────
-const TEMPLATE_ALIASES = {
-  labelStudio: 'label-to-studio',
-  shippingConfirmation: 'shipping-confirmation',
-};
-
 // ── Production guard constants (shared with scripts/orders-cli.ts via scripts/prod-target.json) ─
 const { EXPECTED_SUPABASE_REF, EXPECTED_INPOST_HOST } = JSON.parse(
   fs.readFileSync(new URL('./prod-target.json', import.meta.url), 'utf8'),
@@ -92,6 +86,12 @@ function emailDetailTable(rows) {
     )
     .join('');
   return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;margin-bottom:16px;">${cells}</table>`;
+}
+
+// Emails go out as inline HTML, never as a Resend template variable: Resend caps
+// each variable at 2,000 characters (CERAMICS-DROP-37) — mirrors emailShellHtml.
+function emailShellHtml(mainContent) {
+  return resendTemplateHtml().replace('{{{MAIN_CONTENT}}}', () => mainContent);
 }
 
 function resendTemplateHtml() {
@@ -628,10 +628,7 @@ async function runEmails(orders, { dryRun, verbose, env, supabase }) {
           to: [order.email],
           reply_to: EMAIL_CONTACT,
           subject: t.subject,
-          template: {
-            id: TEMPLATE_ALIASES.shippingConfirmation,
-            variables: { MAIN_CONTENT: mainContent },
-          },
+          html: emailShellHtml(mainContent),
         },
         env.RESEND_API_KEY,
       );
@@ -693,7 +690,7 @@ async function runStudio(orders, { dryRun, forceStudio, explicitIds, env, supaba
     const fullOrder = { ...order, items };
     const mainContent = buildNewOrderToStudioMainContent(fullOrder);
     const subject = `[Zamówienie] Nowe opłacone zamówienie ${order.id}`;
-    const html = resendTemplateHtml().replace('{{{MAIN_CONTENT}}}', mainContent);
+    const html = emailShellHtml(mainContent);
 
     if (dryRun) {
       dryLog(
@@ -842,10 +839,7 @@ async function runLabels(orders, { dryRun, env, supabase }) {
           to: [env.STUDIO_NOTIFY_EMAIL],
           reply_to: EMAIL_CONTACT,
           subject,
-          template: {
-            id: TEMPLATE_ALIASES.labelStudio,
-            variables: { MAIN_CONTENT: mainContent },
-          },
+          html: emailShellHtml(mainContent),
           attachments: [
             {
               filename: `etykieta-${order.id}.pdf`,

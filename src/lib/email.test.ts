@@ -10,6 +10,7 @@ vi.mock('@opennextjs/cloudflare', () => ({
 }));
 
 import {
+  emailLabelToStudio,
   emailNewOrderToStudio,
   emailOrderConfirmationToCustomer,
   buildDisputeCreatedAlertEmail,
@@ -40,7 +41,7 @@ describe('transactional FROM address', () => {
 // timeout on an accepted request + a local retry would double-send without a
 // provider-side key. Resend dedupes an Idempotency-Key for 24 h.
 describe('Resend Idempotency-Key (M-27)', () => {
-  type FetchInit = { headers: Record<string, string> };
+  type FetchInit = { headers: Record<string, string>; body: string };
   const fetchMock = vi.fn<(url: string, init?: FetchInit) => Promise<{
     ok: boolean;
     json: () => Promise<{ id: string }>;
@@ -91,7 +92,7 @@ describe('Resend Idempotency-Key (M-27)', () => {
     expect(headersOfLastCall()).not.toHaveProperty('Idempotency-Key');
   });
 
-  it('sendResendTemplate path (order confirmation): sends Idempotency-Key when a claim key is passed', async () => {
+  it('order confirmation: sends Idempotency-Key when a claim key is passed', async () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await emailOrderConfirmationToCustomer({
@@ -104,7 +105,7 @@ describe('Resend Idempotency-Key (M-27)', () => {
     expect(headersOfLastCall()['Idempotency-Key']).toBe('order-confirmation/o1');
   });
 
-  it('sendResendTemplate path: omits the header when no key is passed (e.g. the admin manual re-send)', async () => {
+  it('order confirmation: omits the header when no key is passed (e.g. the admin manual re-send)', async () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await emailOrderConfirmationToCustomer({
@@ -113,6 +114,63 @@ describe('Resend Idempotency-Key (M-27)', () => {
     });
 
     expect(headersOfLastCall()).not.toHaveProperty('Idempotency-Key');
+  });
+
+  function bodyOfLastCall(): Record<string, unknown> {
+    const init = fetchMock.mock.calls.at(-1)?.[1];
+    if (!init) throw new Error('fetch was not called');
+    return JSON.parse(init.body) as Record<string, unknown>;
+  }
+
+  // CERAMICS-DROP-37: Resend caps each template variable at 2,000 characters,
+  // and a locker order's confirmation body is ~3,600 — so every email goes out
+  // as inline HTML, never as a template variable.
+  it('order confirmation: a body over 2,000 characters goes out as inline HTML, not a template variable', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    const order: OrderConfirmationOrder = {
+      id: 'o1',
+      email: 'buyer@example.com',
+      receiver_first_name: 'Ann',
+      delivery_method: 'paczkomat',
+      delivery_country: 'PL',
+      inpost_target_point: 'KRA010M',
+      delivery_point: {
+        id: '1', code: 'KRA010M', name: 'Paczkomat KRA010M', street: 'ul. Długa',
+        house_number: '12', post_code: '31-147', city: 'Kraków', country: 'PL',
+      },
+      payment: { total: 32000, currency: 'pln', gift_card_amount: 0 },
+    };
+    expect(buildOrderConfirmationEmail({ order, locale: 'pl' }).mainContent.length).toBeGreaterThan(2000);
+
+    await emailOrderConfirmationToCustomer({ order, locale: 'pl' });
+
+    const body = bodyOfLastCall();
+    expect(body).not.toHaveProperty('template');
+    expect(body.html).toEqual(expect.stringContaining('<!DOCTYPE html>'));
+    expect(body.html).toEqual(expect.stringContaining('Paczkomat KRA010M, ul. Długa 12, 31-147 Kraków, PL'));
+    expect(body.html).not.toEqual(expect.stringContaining('{{{MAIN_CONTENT}}}'));
+  });
+
+  it('label to studio: inline HTML with the PDF attached', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+
+    await emailLabelToStudio({ order: labelOrder, labelPdf: new Uint8Array([37, 80, 68, 70]).buffer });
+
+    const body = bodyOfLastCall();
+    expect(body).not.toHaveProperty('template');
+    expect(body.html).toEqual(expect.stringContaining('620000000012345678'));
+    expect(body.attachments).toEqual([{ filename: 'etykieta-ord-label-1.pdf', content: 'JVBERg==' }]);
+  });
+
+  it("customer-supplied '$&' is inserted literally, not as a replacement pattern", async () => {
+    vi.stubGlobal('fetch', fetchMock);
+
+    await emailOrderConfirmationToCustomer({
+      order: { id: 'o1', email: 'buyer@example.com', receiver_first_name: 'A$&B' },
+      locale: 'pl',
+    });
+
+    expect(bodyOfLastCall().html).toEqual(expect.stringContaining('A$&amp;B'));
   });
 });
 

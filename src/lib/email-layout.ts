@@ -1,12 +1,12 @@
 /**
- * Shared Resend template shell (table layout, brand tokens). The {{{MAIN_CONTENT}}}
- * placeholder is filled at send time with escaped, localised body HTML.
+ * Shared email shell (table layout, brand tokens). Every transactional email is
+ * sent as inline HTML: `emailShellHtml(mainContent)` fills the {{{MAIN_CONTENT}}}
+ * placeholder with escaped, localised body HTML.
+ *
+ * Never pass the body as a Resend *template variable* instead: Resend caps each
+ * variable at 2,000 characters (422 validation_error), and a real order
+ * confirmation crosses that — CERAMICS-DROP-37 (2026-11-25).
  */
-export const RESEND_TEMPLATE_ALIASES = {
-  labelStudio: 'label-to-studio',
-  shippingConfirmation: 'shipping-confirmation',
-  returnLabel: 'return-label-customer',
-} as const;
 
 /** Inner email styles — inline only, no shorthand (Resend template requirements). */
 const BODY_STYLE =
@@ -16,7 +16,7 @@ const MUTED_STYLE =
 const LABEL_STYLE =
   'font-family:Helvetica,Arial,sans-serif;font-size:11px;line-height:16px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(58,40,24,0.55);';
 
-/** Resend-published template HTML — keep in sync with dashboard templates. */
+/** The shell with its {{{MAIN_CONTENT}}} placeholder still in place. */
 export function resendTemplateHtml(): string {
   return `<!DOCTYPE html>
 <html lang="pl">
@@ -58,6 +58,15 @@ export function resendTemplateHtml(): string {
   </table>
 </body>
 </html>`;
+}
+
+/**
+ * The full email document: the shell with `mainContent` in place of the
+ * placeholder. A replacer function, not a replacement string, so a `$&` or
+ * `$'` in customer-supplied text is inserted literally.
+ */
+export function emailShellHtml(mainContent: string): string {
+  return resendTemplateHtml().replace('{{{MAIN_CONTENT}}}', () => mainContent);
 }
 
 /** Paragraph wrapper for template body fragments. */
