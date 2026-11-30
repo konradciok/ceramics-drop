@@ -10,6 +10,7 @@
  */
 import { isGiftCardToken } from './gift-cards';
 import { MAX_CERAMIC_PIECES_PER_ORDER } from './cart-limits';
+import { priceOfCurrency } from './pricing';
 import type { CategorySlug, Product } from './types';
 
 /** Most cards the strip shows. */
@@ -28,18 +29,19 @@ export const CART_ADDONS_LIST_ID = 'cart_addons';
  * than 1, so a sibling at the same price is still there when the first one is
  * already in the cart or has just sold.
  *
- * Called with PLN prices: distinct PLN prices are a superset proxy for
- * distinct prices in the other currencies (derived per category).
+ * "Price" is the effective PLN, EUR and GBP price together: in db mode a
+ * piece may carry its own EUR/GBP override, so two pieces equal in PLN can
+ * still differ in the visitor's display currency, and the cheaper one there
+ * must not be cut.
  */
 export function cartAddOnCandidates(
   available: readonly Product[],
-  priceOf: (p: Product) => number,
   perPrice: number = CART_ADDON_CANDIDATES_PER_FAMILY,
 ): Product[] {
   const taken = new Map<string, number>();
   const out: Product[] = [];
   for (const p of available) {
-    const key = `${p.category}|${priceOf(p)}`;
+    const key = [p.category, priceOfCurrency(p, 'pln'), priceOfCurrency(p, 'eur'), priceOfCurrency(p, 'gbp')].join('|');
     const n = taken.get(key) ?? 0;
     if (n >= perPrice) continue;
     taken.set(key, n + 1);

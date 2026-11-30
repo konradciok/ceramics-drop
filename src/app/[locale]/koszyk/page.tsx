@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 async function loadAddOnCandidates(): Promise<Product[]> {
   const products = await loadCeramicShopProducts().catch(() => [] as Product[]);
-  return cartAddOnCandidates(summariseCeramicShop(products).available, (p) => p.price);
+  return cartAddOnCandidates(summariseCeramicShop(products).available);
 }
 
 export default async function Page({ params, searchParams }: Props) {

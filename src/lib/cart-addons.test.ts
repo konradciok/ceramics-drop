@@ -120,7 +120,7 @@ describe('pickCartAddOns', () => {
       piece('k03', 'kubki', 30),
       piece('k04', 'kubki', 100),
     ];
-    const cands = cartAddOnCandidates(family, plnPrice);
+    const cands = cartAddOnCandidates(family);
     expect(ids(cands)).toContain('k04');
     expect(ids(pickCartAddOns(cands, opts({ available: family, remaining: 90 })))).toEqual(['k04']);
   });
@@ -146,7 +146,7 @@ describe('pickCartAddOns', () => {
   it('still offers a same-price sibling when the first one is in the cart or gone', () => {
     const a = piece('w01', 'wazony', 100);
     const b = piece('w02', 'wazony', 100);
-    const cands = cartAddOnCandidates([a, b], plnPrice);
+    const cands = cartAddOnCandidates([a, b]);
     expect(ids(pickCartAddOns(cands, opts({ available: cands, cartIds: new Set(['w01']) })))).toEqual(['w02']);
     expect(ids(pickCartAddOns(cands, opts({ availableIds: new Set(['w02']) })))).toEqual(['w02']);
   });
@@ -163,16 +163,36 @@ describe('cartAddOnCandidates', () => {
       piece('k05', 'kubki', 120),
       piece('w02', 'wazony', 239),
     ];
-    expect(ids(cartAddOnCandidates(available, plnPrice))).toEqual(['k01', 'k02', 'w01', 'k03', 'k05', 'w02']);
+    expect(ids(cartAddOnCandidates(available))).toEqual(['k01', 'k02', 'w01', 'k03', 'k05', 'w02']);
+  });
+
+  it('keeps a piece equal in PLN but cheaper in EUR or GBP (per-piece overrides)', () => {
+    // Four mugs at 100 zł; the fourth is the cheapest in EUR, the third in GBP.
+    const available = [
+      piece('k01', 'kubki', 100, { priceEur: 40 }),
+      piece('k02', 'kubki', 100, { priceEur: 40 }),
+      piece('k03', 'kubki', 100, { priceEur: 40, priceGbp: 9 }),
+      piece('k04', 'kubki', 100, { priceEur: 10 }),
+    ];
+    const cands = cartAddOnCandidates(available);
+    expect(ids(cands)).toEqual(['k01', 'k02', 'k03', 'k04']);
+    const eur = (p: Product) => p.priceEur ?? p.price;
+    expect(ids(pickCartAddOns(cands, opts({ available, priceOf: eur })))).toEqual(['k04']);
+  });
+
+  it('still caps pieces equal in every currency', () => {
+    const same = { priceEur: 40, priceGbp: 35 };
+    const available = ['k01', 'k02', 'k03', 'k04'].map((id) => piece(id, 'kubki', 100, same));
+    expect(ids(cartAddOnCandidates(available))).toEqual(['k01', 'k02', 'k03']);
   });
 
   it('honours a custom per-price limit', () => {
     const available = [piece('k01', 'kubki', 95), piece('k02', 'kubki', 95)];
-    expect(ids(cartAddOnCandidates(available, plnPrice, 1))).toEqual(['k01']);
+    expect(ids(cartAddOnCandidates(available, 1))).toEqual(['k01']);
   });
 
   it('returns nothing for nothing', () => {
-    expect(cartAddOnCandidates([], plnPrice)).toEqual([]);
+    expect(cartAddOnCandidates([])).toEqual([]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { resetCart, appendToCart, goToCart, dismissConsent, mockGeowidget, sel } from './helpers/checkout';
+import { resetCart, appendToCart, goToCart, dismissConsent, mockGeowidget, fillContact, mockLockerSelection, sel } from './helpers/checkout';
 
 /**
  * "Same parcel" add-ons (plan B5): the cart offers up to three pieces from the
@@ -115,6 +115,33 @@ test.describe('cart add-ons @ci', () => {
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid')))
       .toBe('cart-addon-add');
+  });
+
+  test('a failed checkout brings the strip back without a second list view', async ({ page }) => {
+    // Held POST: while it is in flight the strip must be gone (submitting).
+    let releaseCheckout!: () => void;
+    const held = new Promise<void>((resolve) => { releaseCheckout = resolve; });
+    await page.route('**/api/checkout', async (route) => {
+      await held;
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'server_error' }) });
+    });
+    await openCartWith(page, [PIECE]);
+    await expect(page.locator(strip)).toBeVisible();
+    const listViews = async () =>
+      (await dataLayerEvents(page, 'view_item_list')).filter((e) => e.ecommerce?.items?.[0]?.item_list_id === 'cart_addons').length;
+    await expect.poll(listViews).toBe(1);
+
+    const country = page.getByTestId('delivery-country');
+    if ((await country.count()) > 0 && (await country.inputValue()) !== 'PL') await country.selectOption('PL');
+    await fillContact(page, 'anna@example.com');
+    await page.locator('[data-testid="choose-locker"]').click();
+    await mockLockerSelection(page);
+    await page.locator(sel.checkoutButton).click();
+
+    await expect(page.locator(strip)).toHaveCount(0);
+    releaseCheckout();
+    await expect(page.locator(strip)).toBeVisible();
+    expect(await listViews()).toBe(1);
   });
 
   test('a cart holding a gift card never offers add-ons', async ({ page }) => {

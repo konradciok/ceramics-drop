@@ -570,6 +570,8 @@ export function CartView({
   // After the last add-on card is added, the strip unmounts: focus the new
   // cart line's link once it has resolved, else the cart heading.
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  // The strip's view_item_list goes once per visit, across its remounts.
+  const [addOnsImpressionSent, setAddOnsImpressionSent] = useState(false);
   const cartHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (pendingFocusId === null || linesStatus === 'loading' || linesStatus === 'refreshing') return;
@@ -1384,6 +1386,8 @@ export function CartView({
             cartIds={ids}
             cartFamilies={cartFamilies}
             availableIds={availableIds}
+            impressionSent={addOnsImpressionSent}
+            onImpression={() => setAddOnsImpressionSent(true)}
             onAddedLast={setPendingFocusId}
           />
         )}

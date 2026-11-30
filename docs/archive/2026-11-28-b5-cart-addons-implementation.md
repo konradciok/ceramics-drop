@@ -393,6 +393,15 @@ Departures from the steps above, found while building:
   phones each card is a compact row (72 px photo beside the text, as
   `.cart-row`), about 110 px tall, in a sideways snap scroller; from 561 px,
   three column cards with a square photo box.
+- **Candidate buckets use all three currencies.** Step 1 assumed distinct
+  PLN prices cover the other currencies, but in db mode a piece may carry its
+  own `priceEur`/`priceGbp`. `cartAddOnCandidates` buckets by the effective
+  PLN, EUR and GBP price together (no `priceOf` argument), so a piece cheaper
+  in the visitor's currency is never cut (PR review).
+- **Impression flag lives in CartView.** The strip unmounts while a checkout
+  POST is in flight and mounts again if it fails; its `view_item_list` flag
+  is CartView state (`impressionSent` / `onImpression`), so a visit sends it
+  once (PR review).
 - **Accessible names.** Each add button reads "Add: {name}"
   (`cart.addons.addLabel`), so three buttons are not all just "Add".
 - **Component test.** The repo has no DOM test environment (Vitest runs

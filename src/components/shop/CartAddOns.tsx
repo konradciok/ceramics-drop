@@ -31,13 +31,20 @@ type Props = {
   /** Fresh /api/inventory ids; null until loaded (nothing renders before). */
   availableIds: ReadonlySet<string> | null;
   /**
+   * Whether this cart visit already sent the strip's view_item_list. Owned by
+   * the caller: the strip unmounts while a checkout POST is in flight and
+   * mounts again if it fails, which would reset a flag kept in here.
+   */
+  impressionSent: boolean;
+  onImpression: () => void;
+  /**
    * Called after the LAST card was added, when the strip has nothing left to
    * focus: the caller moves focus to the new cart line.
    */
   onAddedLast?: (id: string) => void;
 };
 
-export function CartAddOns({ candidates, cartIds, cartFamilies, availableIds, onAddedLast }: Props) {
+export function CartAddOns({ candidates, cartIds, cartFamilies, availableIds, impressionSent, onImpression, onAddedLast }: Props) {
   const t = useTranslations();
   const currency = useCurrency();
   const { fmt, code: analyticsCurrency } = currencyFormatter(currency);
@@ -64,12 +71,14 @@ export function CartAddOns({ candidates, cartIds, cartFamilies, availableIds, on
       : [];
   const pickKey = picks.map((p) => p.id).join('|');
 
-  // view_item_list once per mount, on the first non-empty pick — not on every
-  // refill after an add.
+  // view_item_list once per cart visit, on the first non-empty pick — not on
+  // every refill after an add, nor again after a remount. The local ref covers
+  // the render between this push and the caller's state update.
   const viewSent = useRef(false);
   useEffect(() => {
-    if (viewSent.current || picks.length === 0) return;
+    if (impressionSent || viewSent.current || picks.length === 0) return;
     viewSent.current = true;
+    onImpression();
     pushDataLayer(
       buildViewItemListEvent(picks, {
         ...LIST_OPTS,
