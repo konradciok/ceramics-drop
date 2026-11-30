@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { useCart } from '@/store/cart';
@@ -152,7 +152,11 @@ export function Lightbox({ products, index, onClose, onStep, triggerRef }: Props
           <div ref={cardRef} className="lb-card">
             <div
               className="lb-img"
-              style={imgRatio ? { aspectRatio: String(imgRatio) } : undefined}
+              // The ratio goes in as a custom property, not an inline aspect-ratio:
+              // only the single-column (<861px) layout shapes the box to it. On the
+              // two-column desktop grid an inline 1/1 widened the photo column and
+              // squeezed .lb-body until Add to cart was clipped (site.css § LIGHTBOX).
+              style={imgRatio ? ({ '--lb-img-ratio': String(imgRatio) } as CSSProperties) : undefined}
               // Touch-only swipe: gated on pointerType to avoid accidental mouse drags
               onPointerDown={(e) => {
                 if (e.pointerType !== 'touch') return;
