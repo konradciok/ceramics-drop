@@ -178,6 +178,16 @@ describe('analytics ecommerce payloads', () => {
     });
   });
 
+  it('carries an item list on add_to_cart / remove_from_cart only when given', () => {
+    const listed = buildAddToCartEvent(product('k01'), { itemListId: 'cart_addons', itemListName: 'cart_addons' });
+    expect(listed.ecommerce?.items[0]).toMatchObject({ item_list_id: 'cart_addons', item_list_name: 'cart_addons' });
+    const removed = buildRemoveFromCartEvent(product('k01'), { itemListId: 'cart_addons', itemListName: 'cart_addons' });
+    expect(removed.ecommerce?.items[0]).toMatchObject({ item_list_id: 'cart_addons' });
+    const plain = buildAddToCartEvent(product('k01'));
+    expect(plain.ecommerce?.items[0]).not.toHaveProperty('item_list_id');
+    expect(plain.ecommerce?.items[0]).not.toHaveProperty('item_list_name');
+  });
+
   it('includes a Meta contents[] array with per-item price/quantity', () => {
     const event = buildAddToCartEvent(product('k01'), { eventId: 'evt-atc-k01' });
     expect(event.meta?.contents).toEqual([{ id: 'k01', quantity: 1, item_price: 95 }]);

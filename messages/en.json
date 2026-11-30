@@ -326,6 +326,12 @@
     "reservedNote": "Someone is completing a purchase of this piece right now. If it doesn't go through, the piece returns to the shop — usually within fifteen minutes."
   },
   "cart": {
+    "addons": {
+      "title": "Add to the same parcel",
+      "lead": "Delivery costs the same — one fee covers the whole parcel.",
+      "add": "Add",
+      "addLabel": "Add: {name}"
+    },
     "emptyH": "Your cart is <em>empty</em>",
     "emptyP": "Choose pieces from the current drop. Click a thumbnail to add it to your selection.",
     "seeMugs": "See mugs",

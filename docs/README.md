@@ -21,7 +21,6 @@ this index. Audits go in `docs/audits/`. Volatile feature-state facts go in
 | [`copy/2026-09-09/README.md`](copy/2026-09-09/README.md) | active | PL approval package: preview, full key register, proposed CMS changes and draft documents; not published |
 | [`plans/2026-09-09-studio-copy-sales-model.md`](plans/2026-09-09-studio-copy-sales-model.md) | active | Owner's complete copy and sales-model implementation plan; PL approval gate first |
 | [`plans/2026-11-24-inpost-international-shipping-plan.md`](plans/2026-11-24-inpost-international-shipping-plan.md) | active | Draft: ship every order from mainland Spain to InPost lockers in ten countries via Sendcloud, plus the carrier-layer refactor (owner decisions, research, architecture, PR sequence, set-up checklist) |
-| [`plans/2026-11-28-b5-cart-addons-implementation.md`](plans/2026-11-28-b5-cart-addons-implementation.md) | active | Step-by-step build of task B5 (cart add-ons "same parcel, same delivery fee") from the benchmark plan, with the 2026-11-28 ROI ranking of the remaining tasks |
 | [`plans/2026-11-27-benchmark-aov-plan.md`](plans/2026-11-27-benchmark-aov-plan.md) | active | Work queue from the 2026-11-27 storefront benchmark: Clarity events + masking, family chips on /sklep, size next to the price, free-shipping threshold (engine dark, then switch-on), cart add-ons — one task per PR, with owner decisions and acceptance criteria |
 | [`plans/2026-11-25-conversion-audit-action-plan.md`](plans/2026-11-25-conversion-audit-action-plan.md) | active | Work queue from the 2026-11-25 conversion audits: verified bugs (PL locale not sticking, sold pieces in the shop list, mobile tiles) and storefront improvements, one task per PR, with code pointers and acceptance criteria |
 
@@ -77,7 +76,9 @@ Trust chain for cleanup work: **`cleaning-instructions.md` is authoritative**;
 Every file carries a banner naming what superseded it. Facts inside may be
 false today; never act on them without verifying against the code. Contents
 include the 2026-07-07 code-cleaning plan, the Stripe stage-one audit, generic
-CSS scroll-animation guides from the storefront-upgrade exploration, and
+CSS scroll-animation guides from the storefront-upgrade exploration, the
+done B5 cart add-ons build plan (with the 2026-11-28 ROI ranking of the
+benchmark tasks), and
 [`archive/prints/`](archive/prints/) — everything about the retired fine-art
 print shop (moved to anna-ciok.com, 2026-11-22): the prints/Prodigi context
 file, Prodigi CLI/contract-smoke/SKU docs, the print-asset runbook, the

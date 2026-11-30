@@ -326,6 +326,12 @@
     "reservedNote": "Ktoś właśnie kończy zakup tej pracy. Jeśli zakup nie dojdzie do skutku, praca wróci do sklepu — zwykle w ciągu kwadransa."
   },
   "cart": {
+    "addons": {
+      "title": "Dobierz do tej samej paczki",
+      "lead": "Dostawa kosztuje tyle samo — płacisz jedną opłatę za całą paczkę.",
+      "add": "Dodaj",
+      "addLabel": "Dodaj: {name}"
+    },
     "emptyH": "Koszyk jest <em>pusty</em>",
     "emptyP": "Wybierz prace z aktualnego dropu. Kliknij miniaturę, żeby dodać ją do zestawu.",
     "seeMugs": "Zobacz kubki",

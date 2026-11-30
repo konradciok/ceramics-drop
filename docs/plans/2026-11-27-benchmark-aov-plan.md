@@ -67,7 +67,7 @@ Listed so nobody "helpfully" adds them later:
 | [x] B2 | `feat(shop): family chips filter the shop` | none | none | S |
 | [ ] B3 | `feat(pdp): size next to the price, measure on mixed tiles, family scale slide` | none | none for code | S–M |
 | [ ] B4 | `feat(checkout): free-shipping threshold engine (dark)` | none | none (ships switched off) | M |
-| [ ] B5 | `feat(cart): add-ons for the same parcel` | none (threshold mode wired in B6; build plan: `2026-11-28-b5-cart-addons-implementation.md`) | copy approval | M |
+| [x] B5 | `feat(cart): add-ons for the same parcel` | none (threshold mode wired in B6; build plan, done: `../archive/2026-11-28-b5-cart-addons-implementation.md`) | copy approval | M |
 | [ ] B6 | `feat(cart): turn on the free-shipping threshold` | B4, B5 | **blocked: D1–D3** | S–M |
 | [ ] B7 | `feat(content): scale photos and capacities` | B3 | **blocked: D4, D5** | S (code) |
 | [ ] B8 | `docs(privacy): name session recordings; Clarity runbook` | B1 | **blocked: D6** | S |
@@ -372,7 +372,7 @@ a true, strong argument the cart never makes. The benchmark's drawer has
      `available`, in a best-effort `.catch(() => [])` like the home page;
    - pass a **small** candidate list to `CartView` as `addOnCandidates`: up to
      3 available pieces per family and distinct price, as `Product` objects
-     (rationale in `2026-11-28-b5-cart-addons-implementation.md`);
+     (rationale in `../archive/2026-11-28-b5-cart-addons-implementation.md`);
    - no `unstable_cache`.
 2. New pure `src/lib/cart-addons.ts`:
    `pickCartAddOns(candidates, { cartIds, unavailableIds, remaining, currency, max = 3 })`.

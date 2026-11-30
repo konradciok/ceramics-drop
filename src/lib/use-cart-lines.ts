@@ -4,7 +4,14 @@ import { useEffect, useState } from 'react';
 import type { CartLine } from './cart-lines-server';
 import type { Locale } from '@/i18n/routing';
 
-export type CartLinesState = { status: 'loading' | 'ready' | 'error'; lines: CartLine[] };
+/**
+ * `refreshing`: the ids changed after a successful load and the new fetch is
+ * in flight. `lines` holds the previous lines still in the cart, so the page
+ * keeps its layout (and scroll position) instead of collapsing to a
+ * placeholder; a newly added id has no line until the fetch lands. Consumers
+ * that act on the resolved set (pruning, notices) must wait for `ready`.
+ */
+export type CartLinesState = { status: 'loading' | 'refreshing' | 'ready' | 'error'; lines: CartLine[] };
 
 /**
  * Server-side, DB-aware resolution of cart ids to renderable line data (S2b)
@@ -18,18 +25,33 @@ export type CartLinesState = { status: 'loading' | 'ready' | 'error'; lines: Car
 const EMPTY_STATE: CartLinesState = { status: 'ready', lines: [] };
 const INITIAL_LOADING_STATE: CartLinesState = { status: 'loading', lines: [] };
 
+/**
+ * State to show the moment the ids change: the previous lines that are still
+ * in the cart (`refreshing`) when the previous state had resolved lines,
+ * otherwise a plain `loading`. Pure; exported for tests.
+ */
+export function cartLinesStateOnIdsChange(prev: CartLinesState, ids: readonly string[]): CartLinesState {
+  if (prev.status !== 'ready' && prev.status !== 'refreshing') return INITIAL_LOADING_STATE;
+  const keep = new Set(ids);
+  const lines = prev.lines.filter((l) => keep.has(l.id));
+  // Nothing left to show: a bare 'loading', never an empty 'refreshing' that
+  // a consumer would read as an empty cart.
+  return lines.length > 0 ? { status: 'refreshing', lines } : INITIAL_LOADING_STATE;
+}
+
 export function useCartLines(ids: string[], locale: Locale = 'pl'): CartLinesState {
   const key = `${ids.join('|')}|${locale}`;
   const hasIds = ids.length > 0;
   const [asyncState, setAsyncState] = useState<CartLinesState>(INITIAL_LOADING_STATE);
-  // Reset to 'loading' the moment `key` changes, adjusting state during
+  // Reset to 'loading' (or 'refreshing', see cartLinesStateOnIdsChange) the
+  // moment `key` changes, adjusting state during
   // render (React's prescribed pattern — see ProductPageGallery.tsx's
   // identical syncKey reset) instead of useEffect: avoids the extra commit
   // an effect-based reset would cost and satisfies react-hooks/set-state-in-effect.
   const [prevKey, setPrevKey] = useState(key);
   if (key !== prevKey) {
     setPrevKey(key);
-    setAsyncState(INITIAL_LOADING_STATE);
+    setAsyncState(cartLinesStateOnIdsChange(asyncState, ids));
   }
   useEffect(() => {
     // An empty cart needs no fetch — its state is the constant EMPTY_STATE,

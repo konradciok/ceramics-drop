@@ -2,14 +2,18 @@ import { setRequestLocale, getTranslations } from 'next-intl/server';
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import { CartView } from '@/components/shop/CartView';
+import { loadCeramicShopProducts, summariseCeramicShop } from '@/components/shop/CeramicShopScreen';
+import { cartAddOnCandidates } from '@/lib/cart-addons';
+import type { Product } from '@/lib/types';
 import { alternatesFor } from '@/lib/seo/urls';
 import type { Locale } from '@/i18n/routing';
 import { getShippingRatesForDisplay } from '@/lib/shipping-rates/get';
 import { checkoutDestinationOptions } from '@/lib/shipping-rates/delivery-rates';
 import { checkoutCountries, defaultCheckoutCountry, DELIVERY_COUNTRY_COOKIE } from '@/lib/delivery/destinations';
 
-// Reads the CMS-published shipping table, so it must render per request (a
-// prerender would bake in the build-time code constants).
+// Reads the CMS-published shipping table and the live catalogue (add-on
+// candidates), so it must render per request (a prerender would bake in the
+// build-time code constants).
 export const dynamic = 'force-dynamic';
 
 type Props = {
@@ -28,12 +32,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * Pieces the cart may offer as add-ons ("same parcel"). Best-effort: a
+ * catalogue outage only hides the strip, never the cart.
+ */
+async function loadAddOnCandidates(): Promise<Product[]> {
+  const products = await loadCeramicShopProducts().catch(() => [] as Product[]);
+  return cartAddOnCandidates(summariseCeramicShop(products).available, (p) => p.price);
+}
+
 export default async function Page({ params, searchParams }: Props) {
-  const [{ locale }, shippingRates, requestHeaders, cookieStore] = await Promise.all([
+  // A private-sale link is a locked bundle: it never shows add-ons, so it
+  // skips the catalogue read.
+  const { sale } = await searchParams;
+  // A repeated ?sale=a&sale=b query yields string[]; collapse to a single token.
+  const saleToken = Array.isArray(sale) ? (sale[0] ?? null) : (sale ?? null);
+  const [{ locale }, shippingRates, requestHeaders, cookieStore, addOnCandidates] = await Promise.all([
     params,
     getShippingRatesForDisplay(),
     headers(),
     cookies(),
+    saleToken === null ? loadAddOnCandidates() : Promise.resolve([] as Product[]),
   ]);
   setRequestLocale(locale);
   // The countries checkout offers (registry flags or CHECKOUT_COUNTRIES), each
@@ -44,9 +63,6 @@ export default async function Page({ params, searchParams }: Props) {
     ipCountry: requestHeaders.get('cf-ipcountry'),
     locale,
   });
-  // A repeated ?sale=a&sale=b query yields string[]; collapse to a single token.
-  const { sale } = await searchParams;
-  const saleToken = Array.isArray(sale) ? (sale[0] ?? null) : (sale ?? null);
 
   return (
     <main id="cart-root">
@@ -54,6 +70,7 @@ export default async function Page({ params, searchParams }: Props) {
         privateSaleToken={saleToken}
         destinations={checkoutDestinationOptions(shippingRates, countries)}
         defaultCountry={defaultCountry}
+        addOnCandidates={addOnCandidates}
       />
     </main>
   );

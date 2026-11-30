@@ -20,7 +20,11 @@ import { unavailableLabelKey } from '@/lib/status-filter';
  * add_to_cart / remove_from_cart dataLayer event. Shared by the inline PDP
  * button and the mobile sticky buy bar so both fire the same analytics.
  */
-export function useCartToggle(product: Product) {
+export function useCartToggle(
+  product: Product,
+  /** GA4 item list the toggle sits in (e.g. the cart add-ons strip). */
+  listOpts?: { itemListId: string; itemListName: string },
+) {
   const currency = useCurrency();
   const { code: analyticsCurrency } = currencyFormatter(currency);
   const inCart = useCart((s) => s.ids.includes(product.id));
@@ -32,7 +36,7 @@ export function useCartToggle(product: Product) {
     if (wasPresent) { remove(product.id); } else { add(product.id); }
     const isPresent = useCart.getState().ids.includes(product.id);
     if (wasPresent !== isPresent) {
-      const analyticsOpts = { currency: analyticsCurrency, itemPrices: [priceOfCurrency(product, currency)] };
+      const analyticsOpts = { currency: analyticsCurrency, itemPrices: [priceOfCurrency(product, currency)], ...listOpts };
       pushDataLayer(isPresent ? buildAddToCartEvent(product, analyticsOpts) : buildRemoveFromCartEvent(product, analyticsOpts));
     }
   };
