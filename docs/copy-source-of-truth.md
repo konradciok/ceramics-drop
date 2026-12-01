@@ -168,7 +168,7 @@ Warunki nadal otwarte: akceptacja nowego PL, potwierdzenie terytoriów dostawy (
 
 ## 13. Termin realizacji i dostawy — decyzja właściciela (1 października 2026; zmiany 24 i 25 listopada 2026)
 
-**Aktualizacja 1 grudnia 2026 — darmowa dostawa od progu (B6). Teksty z tabeli i zdanie w regulaminie zatwierdzone przez właściciela 1 grudnia 2026. Poprawki `shipping.s1P` i `cart.addons.lead` z recenzji czekają na akceptację.** Decyzje D1–D3: **500 zł / 120 € / 110 £**, liczone od wartości prac po odjęciu rabatu, jeden próg na walutę dla wszystkich krajów. Kwoty nie są wpisane w tekst. Każdy tekst bierze je z `FREE_SHIPPING_THRESHOLD` przez placeholder.
+**Aktualizacja 1 grudnia 2026 — darmowa dostawa od progu (B6). Teksty z tabeli, zdanie w regulaminie i poprawki `shipping.s1P` oraz `cart.addons.lead` z recenzji zatwierdzone przez właściciela 1 grudnia 2026.** Decyzje D1–D3: **500 zł / 120 € / 110 £**, liczone od wartości prac po odjęciu rabatu, jeden próg na walutę dla wszystkich krajów. Kwoty nie są wpisane w tekst. Każdy tekst bierze je z `FREE_SHIPPING_THRESHOLD` przez placeholder.
 
 | Klucz | PL | EN | ES | DE |
 |---|---|---|---|---|
