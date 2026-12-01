@@ -1261,9 +1261,20 @@ body:has(.pdp-buybar.show) .footer { padding-bottom:120px; }
    while the delivery form is on screen, so the sentence never shows twice —
    and comes back in the payment step, where the form is gone. */
 .ship-note { display:none; }
+/* Free-shipping progress (B6): above the delivery options, and in the folded
+   phone summary — the summary copy is phones-only, as the desktop summary
+   already shows the delivery row next to it. */
+.free-ship { margin:0 0 16px; font-size:13px; line-height:1.5; }
+.free-ship--summary { display:none; }
+.free-ship-line { margin:0 0 8px; }
+.free-ship--unlocked { font-weight:500; }
+.free-ship-bar { height:4px; background:var(--c-line); border-radius:2px; overflow:hidden; }
+.free-ship-fill { display:block; height:100%; background:var(--c-espresso); border-radius:inherit; transition:width .3s ease; }
+@media (prefers-reduced-motion:reduce) { .free-ship-fill { transition:none; } }
 @media (max-width:1100px) {
   .ship-note { display:block; margin:10px 0 0; font-size:13px; line-height:1.5; opacity:.7; }
   .sum-note--in-form { display:none; }
+  .free-ship--summary { display:block; margin:4px 0 12px; }
   .cart-wrap { row-gap:0; }
   .cart-main { display:contents; }
   .cart-main > form, .cart-main > .cart-cta { order:2; }
@@ -1894,6 +1905,7 @@ body:has(.pdp-buybar.show) .footer { padding-bottom:120px; }
 .pdp-delivery-opts li { display: flex; justify-content: space-between; font-size: 14px; opacity: .8; }
 .pdp-delivery-trust { margin: 12px 0 0; font-size: 13px; opacity: .7; }
 .pdp-delivery-note { margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
+.pdp-free-ship { margin: 8px 0 12px; font-size: 14px; line-height: 1.5; font-weight: 500; }
 /* Damage guarantee + 14-day return: under the PDP add-to-cart, above the cart's pay button. */
 .purchase-assurance { margin: 12px 0 0; font-size: 13px; line-height: 1.5; opacity: .8; }
 .purchase-assurance a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

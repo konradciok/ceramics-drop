@@ -68,7 +68,7 @@ Listed so nobody "helpfully" adds them later:
 | [ ] B3 | `feat(pdp): size next to the price, measure on mixed tiles, family scale slide` | none | none for code | S–M |
 | [x] B4 | `feat(checkout): free-shipping threshold engine (dark)` | none | none (ships switched off) | M |
 | [x] B5 | `feat(cart): add-ons for the same parcel` | none (threshold mode wired in B6; build plan, done: `../archive/2026-11-28-b5-cart-addons-implementation.md`) | copy approval | M |
-| [ ] B6 | `feat(cart): turn on the free-shipping threshold` | B4, B5 | D1–D3 decided 2026-12-01; copy approval | S–M |
+| [x] B6 | `feat(cart): turn on the free-shipping threshold` | B4, B5 | D1–D3 decided 2026-12-01; copy approval | S–M |
 | [ ] B7 | `feat(content): scale photos and capacities` | B3 | **blocked: D4, D5** | S (code) |
 | [ ] B8 | `docs(privacy): name session recordings; Clarity runbook` | B1 | **blocked: D6** | S |
 
@@ -474,6 +474,14 @@ clawback logic.
 
 **After release:** snapshot the before/after order metrics (§ Measuring)
 into the private report after two to three weeks.
+
+**As built (2026-12-01).** Done as planned, with these differences:
+- The /dostawa-i-zwroty threshold is a separate bullet (`shipping.s1LiFree`), not a placeholder inside `s1P`. Without a threshold the line simply does not render.
+- The terms quote all three currencies through placeholders (`termsFreeShippingValues()`). `messages.test.ts` fails if a threshold is switched off while the terms still quote it.
+- The cart's progress block is a shared `FreeShippingProgress` component. It is hidden in the payment step, and also for private-sale bundles, which cannot change.
+- The B5 strip receives `remaining`, so the pieces that close the gap come first.
+- The announcement bar is unchanged: a mention there needs an owner decision.
+- The test-mode purchase over the threshold is not done yet. It needs a Stripe test-mode backend, and is listed as an owner step in the PR.
 
 ## B7 — Scale photos and capacities (blocked: D4, D5)
 

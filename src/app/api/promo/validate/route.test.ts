@@ -82,7 +82,7 @@ describe('POST /api/promo/validate', () => {
     fetchPromoByCode.mockResolvedValueOnce({ promo: mkPromo(), redemptionCount: 0 });
     const res = await post({ code: '  welcome10 ', ids: ['k01'], locale: 'pl' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, code: 'WELCOME10', discount: 900 });
+    expect(await res.json()).toEqual({ ok: true, code: 'WELCOME10', discount: 900, rule: { kind: 'percent', percent: 10 } });
     expect(fetchPromoByCode).toHaveBeenCalledWith(expect.anything(), 'WELCOME10');
     expect(validateCart).toHaveBeenCalledWith(['k01'], 'pln');
   });
@@ -109,7 +109,7 @@ describe('POST /api/promo/validate', () => {
       { headers: { Cookie: 'currency_pref=eur' } },
     );
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, code: 'ART10', discount: 1_000 });
+    expect(await res.json()).toEqual({ ok: true, code: 'ART10', discount: 1_000, rule: { kind: 'fixed', amount: 1_000 } });
     expect(validateCart).toHaveBeenCalledWith(['k01'], 'eur');
   });
 

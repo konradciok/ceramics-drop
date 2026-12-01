@@ -44,6 +44,7 @@ import {
   cartSummaryAmounts,
   cartShippingEstimate,
   checkoutPreBodyError,
+  parsePromoRule,
   resolveConfirmedAmounts,
   readSentMarketingOptIn,
   rememberSentMarketingOptIn,
@@ -67,6 +68,8 @@ import { GeowidgetPicker, preconnectGeowidget, type SelectedPoint } from './Geow
 import { LockerMapSheet } from './LockerMapSheet';
 import { SendcloudPointPicker, type SendcloudPickedPoint } from './SendcloudPointPicker';
 import { CartAddOns } from './CartAddOns';
+import { FreeShippingProgress } from './FreeShippingProgress';
+import { freeShippingThreshold, merchandiseToFreeShipping, type PromoRule } from '@/lib/free-shipping';
 
 /**
  * Cart / checkout screen. InPost is the sole carrier: the buyer picks a
@@ -388,7 +391,9 @@ export function CartView({
 
   // Applied promo: server-validated preview `{ code, discount /* minor units */ }`.
   // Display-only — checkout receives just the code string and re-validates.
-  const [promo, setPromo] = useState<{ code: string; discount: number } | null>(null);
+  // `rule` (how the code scales with the cart) prices the next piece for the
+  // free-delivery prompt; absent, the prompt falls back to the net gap.
+  const [promo, setPromo] = useState<{ code: string; discount: number; rule?: PromoRule } | null>(null);
   const [promoInput, setPromoInput] = useState('');
   const [promoOpen, setPromoOpen] = useState(false);
   const [promoBusy, setPromoBusy] = useState(false);
@@ -511,6 +516,29 @@ export function CartView({
       discount: promoDiscount,
     });
   const shipCost = shippingOf(ship);
+  // What the free-shipping threshold is measured on (D2: after the promo).
+  const freeShipNet = subtotal - promoDiscount;
+  const freeShipThreshold = freeShippingThreshold(currency);
+  // "Add X more" is an offer only while the cart can still change (not a
+  // locked private-sale bundle, not after the PaymentIntent) and the chosen
+  // method actually costs something: a published 0 rate is free already.
+  const showFreeShip = !privateSale && !clientSecret && shippingOfCurrency(currency, ship, destination.rates) > 0;
+  // Merchandise still to add, pricing the next piece through the promo (a
+  // percent code discounts it too) so what the prompt asks for and what the
+  // strip recommends really qualify at checkout.
+  const toAddFor = (extra: number) =>
+    merchandiseToFreeShipping({ subtotal: subtotal + extra, discount: promoDiscount, threshold: freeShipThreshold, promo: promo?.rule });
+  const freeShipToAdd = toAddFor(0);
+  // The add-on strip ranks by what is still missing. A piece just added from
+  // the strip has no resolved cart line for a moment (useCartLines
+  // 'refreshing'), so count its price at once: otherwise the ranking shifts a
+  // second time when the line lands and unmounts the card that just received
+  // focus (the same reason CartAddOns counts its family early).
+  const resolvedIds = new Set(lines.map((l) => l.id));
+  const pendingAddOnValue = addOnCandidates
+    .filter((p) => ids.includes(p.id) && !resolvedIds.has(p.id))
+    .reduce((sum, p) => sum + priceOfCurrency(p, currency), 0);
+  const addOnToAdd = showFreeShip && shipCost > 0 ? toAddFor(pendingAddOnValue) : null;
   const total = subtotal + shipCost - promoDiscount;
   const cardSplit = giftCard?.currency === chargeCurrency && total > 0
     ? splitGiftCardPayment(Math.round(total * 100), giftCard.available, STRIPE_MINIMUM_MINOR[chargeCurrency]) : null;
@@ -633,10 +661,10 @@ export function CartView({
       body: JSON.stringify({ code: promo.code, ids: current, locale }),
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { ok: boolean; code?: string; discount?: number; reason?: string } | null) => {
+      .then((data: { ok: boolean; code?: string; discount?: number; rule?: unknown; reason?: string } | null) => {
         if (cancelled || !data) return;
         if (data.ok && typeof data.discount === 'number') {
-          setPromo({ code: data.code ?? promo.code, discount: data.discount });
+          setPromo({ code: data.code ?? promo.code, discount: data.discount, rule: parsePromoRule(data.rule) });
         } else if (!data.ok) {
           setPromo(null);
           setPromoError(data.reason ?? 'not_found');
@@ -678,10 +706,10 @@ export function CartView({
         return;
       }
       const data = (await res.json()) as
-        | { ok: true; code: string; discount: number }
+        | { ok: true; code: string; discount: number; rule?: unknown }
         | { ok: false; reason: string };
       if (data.ok) {
-        setPromo({ code: data.code, discount: data.discount });
+        setPromo({ code: data.code, discount: data.discount, rule: parsePromoRule(data.rule) });
         setPromoInput('');
         fireApplyEvent('valid');
       } else {
@@ -1183,7 +1211,7 @@ export function CartView({
       // Re-sync the preview with the authoritative figure (shipping-aware
       // Stripe-minimum clamp can grant slightly more than the preview showed).
       if (promo && typeof discount === 'number') {
-        setPromo({ code: promo.code, discount });
+        setPromo({ ...promo, discount });
       }
       // Snapshot EVERY line id (+ price) so /koszyk/return fires a complete purchase
       // event (and never false-alarms a "purchase gap").
@@ -1395,6 +1423,7 @@ export function CartView({
             cartIds={ids}
             cartFamilies={cartFamilies}
             availableIds={availableIds}
+            remaining={addOnToAdd !== null && addOnToAdd > 0 ? addOnToAdd : undefined}
             impressionSent={addOnsImpressionSent}
             onImpression={() => setAddOnsImpressionSent(true)}
             onAddedLast={setPendingFocusId}
@@ -1434,6 +1463,7 @@ export function CartView({
             )}
             {/* One method on offer (today: lockers only) is a fact, not a
                 choice — no radio group around a single radio. */}
+            {showFreeShip && <FreeShippingProgress net={freeShipNet} toAdd={freeShipToAdd} currency={currency} placement="form" />}
             <div
               className="ship-opts"
               {...(SHIP_IDS.length > 1 ? { role: 'radiogroup', 'aria-label': t('cart.delivery') } : {})}
@@ -1907,6 +1937,8 @@ export function CartView({
           // gone and this is the only one.
           <p className={`sum-note${!clientSecret ? ' sum-note--in-form' : ''}`} data-testid="summary-per-parcel">{t('cart.perParcel')}</p>
         )}
+        {/* Phones only (CSS): the expanded summary bar says it too. */}
+        {showFreeShip && <FreeShippingProgress net={freeShipNet} toAdd={freeShipToAdd} currency={currency} placement="summary" />}
         {promo ? (
           <div className="sum-row promo-row" data-testid="promo-discount-row">
             <span className="k">

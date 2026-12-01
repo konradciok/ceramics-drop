@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COURIER_ENABLED } from '@/lib/pricing';
 import { FALLBACK_CURRENT_DROP_ID } from '@/lib/products';
 import { DESTINATION_COUNTRIES, DESTINATIONS, isShippable } from '@/lib/delivery/destinations';
+import { FREE_SHIPPING_THRESHOLD } from '@/lib/free-shipping';
 import pl from '../../messages/pl.json';
 import en from '../../messages/en.json';
 import es from '../../messages/es.json';
@@ -154,5 +155,35 @@ describe('copy agrees with what the storefront does', () => {
     const storefront = Object.fromEntries(Object.entries(messages).filter(([ns]) => ns !== 'market'));
     expect(JSON.stringify(storefront)).not.toContain('anna-ciok.com');
     expect(messages.printPdp.artistBio).not.toMatch(/print|druk|odbit|lámin|Druck/i);
+  });
+});
+
+/**
+ * Free-shipping threshold copy (plan B6). The amounts are never typed into the
+ * copy: every string takes them through a placeholder filled from
+ * FREE_SHIPPING_THRESHOLD, so the copy cannot drift from what checkout does.
+ */
+describe('free-shipping threshold copy', () => {
+  const locales = { pl, en, es, de } as const;
+
+  it.each(Object.keys(locales) as Array<keyof typeof locales>)('%s takes every amount through a placeholder', (locale) => {
+    const messages = locales[locale];
+    expect(messages.cart.freeShip.remaining).toContain('{amount}');
+    expect(messages.pdp.freeFrom).toContain('{amount}');
+    expect(messages.shipping.s1LiFree).toContain('{freeFrom}');
+    for (const placeholder of ['{freePln}', '{freeEur}', '{freeGbp}']) expect(messages.terms.s3P).toContain(placeholder);
+    // No hard-coded threshold amount anywhere in the copy.
+    for (const value of Object.values(FREE_SHIPPING_THRESHOLD)) {
+      if (value === null) continue;
+      for (const text of [messages.cart.freeShip.remaining, messages.pdp.freeFrom, messages.shipping.s1LiFree, messages.terms.s3P]) {
+        expect(text).not.toMatch(new RegExp(`(^|\\D)${value}(\\D|$)`));
+      }
+    }
+  });
+
+  it('the terms quote a threshold for every currency, so none may be switched off while they do', () => {
+    // Turning one off is a terms change first: edit terms.s3P in all four
+    // locales (owner-approved copy), then the constant.
+    expect(Object.values(FREE_SHIPPING_THRESHOLD).every((v) => v !== null && v > 0)).toBe(true);
   });
 });

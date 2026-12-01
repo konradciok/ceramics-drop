@@ -10,6 +10,7 @@ vi.mock('./free-shipping', async (importOriginal) => {
 import {
   attemptIdentityKey,
   cartShippingEstimate,
+  parsePromoRule,
   cartSummaryAmounts,
   checkoutPreBodyError,
   parseCheckoutAmounts,
@@ -320,5 +321,18 @@ describe('cartShippingEstimate', () => {
     freeShipping.threshold = { eur: 120 };
     expect(cartShippingEstimate({ currency: 'eur', base: 15, subtotal: 120, discount: 0 })).toBe(0);
     expect(cartShippingEstimate({ currency: 'gbp', base: 13, subtotal: 120, discount: 0 })).toBe(13);
+  });
+});
+
+describe('parsePromoRule', () => {
+  it('keeps a percent rule and converts a fixed amount to major units', () => {
+    expect(parsePromoRule({ kind: 'percent', percent: 10 })).toEqual({ kind: 'percent', percent: 10 });
+    expect(parsePromoRule({ kind: 'fixed', amount: 4_500 })).toEqual({ kind: 'fixed', amount: 45 });
+  });
+
+  it('drops anything malformed', () => {
+    for (const raw of [undefined, null, 'x', {}, { kind: 'percent' }, { kind: 'percent', percent: -1 }, { kind: 'fixed', amount: Number.NaN }, { kind: 'bogo' }]) {
+      expect(parsePromoRule(raw)).toBeUndefined();
+    }
   });
 });

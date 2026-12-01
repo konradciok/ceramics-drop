@@ -323,12 +323,14 @@
     "shipsFrom": "Paczki są nadawane w Hiszpanii w ciągu 2 dni roboczych od płatności.",
     "shipsFromDays": "Paczki są nadawane w Hiszpanii w ciągu 2 dni roboczych od płatności, a dostawa trwa do {days} dni roboczych.",
     "assurance": "Jeśli praca dotrze uszkodzona, <damage>otrzymasz inną z dropu albo zwrot całej kwoty razem z wysyłką</damage>. <returns>Na zwrot masz 14 dni</returns>.",
-    "reservedNote": "Ktoś właśnie kończy zakup tej pracy. Jeśli zakup nie dojdzie do skutku, praca wróci do sklepu — zwykle w ciągu kwadransa."
+    "reservedNote": "Ktoś właśnie kończy zakup tej pracy. Jeśli zakup nie dojdzie do skutku, praca wróci do sklepu — zwykle w ciągu kwadransa.",
+    "freeFrom": "Darmowa dostawa przy zamówieniu od {amount}.",
+    "freeDelivery": "Ta praca ma darmową dostawę."
   },
   "cart": {
     "addons": {
       "title": "Dobierz do tej samej paczki",
-      "lead": "Dostawa kosztuje tyle samo — płacisz jedną opłatę za całą paczkę.",
+      "lead": "Jedna opłata za całą paczkę — dorzucenie pracy nigdy jej nie podnosi.",
       "add": "Dodaj",
       "addLabel": "Dodaj: {name}"
     },
@@ -391,7 +393,12 @@
     },
     "removed": "Usunięto: {name}.",
     "undo": "Cofnij",
-    "perParcel": "Jedna opłata za całą paczkę — bez względu na liczbę prac."
+    "perParcel": "Jedna opłata za całą paczkę — bez względu na liczbę prac.",
+    "freeShip": {
+      "remaining": "Do darmowej dostawy brakuje {amount}.",
+      "unlocked": "Masz darmową dostawę.",
+      "label": "Postęp do darmowej dostawy"
+    }
   },
   "ship": {
     "paczkomatT": "Paczkomat lub punkt InPost",
@@ -617,11 +624,12 @@
     "toc4": "Odbiór osobisty",
     "toc5": "Zwroty",
     "toc6": "Uszkodzenia",
-    "updated": "Aktualizacja: listopad 2026",
+    "updated": "Aktualizacja: grudzień 2026",
     "s1H": "Wysyłka",
-    "s1P": "Prace wysyłam z Hiszpanii <strong>do paczkomatów i punktów InPost</strong> w Hiszpanii, Polsce, Portugalii, Francji, Niemczech, Belgii, Holandii i we Włoszech. Koszt nie zależy od liczby zamówionych prac — jeśli wybierzesz kilka, spakuję je razem.",
+    "s1P": "Prace wysyłam z Hiszpanii <strong>do paczkomatów i punktów InPost</strong> w Hiszpanii, Polsce, Portugalii, Francji, Niemczech, Belgii, Holandii i we Włoszech. Płacisz jedną opłatę za całą paczkę, a dorzucenie kolejnej pracy nigdy jej nie podnosi — jeśli wybierzesz kilka, spakuję je razem.",
     "s1Li1": "Hiszpania (część kontynentalna i Baleary) — {lockerEs}",
     "s1Li1c": "Polska, Portugalia, Francja, Niemcy, Belgia, Holandia, Włochy — {lockerEu}",
+    "s1LiFree": "Zamówienia od {freeFrom} (wartość prac po odjęciu rabatu) — dostawa gratis",
     "s1Li1b": "Kurier InPost, cała Polska — {courier}",
     "s1Li2": "Odbiór osobisty na Teneryfie — gratis",
     "s1Li3": "Wyspy Kanaryjskie i inne kraje — napisz do mnie, wycenię wysyłkę indywidualnie",
@@ -653,7 +661,7 @@
     "toc5": "§5 Odstąpienie od umowy",
     "toc6": "§6 Reklamacje",
     "toc7": "§7 Postanowienia końcowe",
-    "updated": "Wersja: listopad 2026",
+    "updated": "Wersja: grudzień 2026",
     "s1H": "§1 Postanowienia ogólne",
     "s1P1": "Sklep internetowy Anna Ciok Studio prowadzi pracownia Anny Ciok z siedzibą pod adresem San Pedro Abajo 12, 38500 Guimar, Teneryfa, Hiszpania — Wyspy Kanaryjskie. Ze sprzedawcą skontaktujesz się pod adresem <link>ania@ciok.art</link>.",
     "s1P2": "W sklepie sprzedaję ręcznie malowane prace ceramiczne. Każda praca jest jedynym egzemplarzem — po sprzedaży znika z oferty i nie jest odtwarzana jako identyczna sztuka.",
@@ -662,7 +670,7 @@
     "s2Li1": "Ze względu na jednostkowy charakter prac dana sztuka może zostać sprzedana tylko raz",
     "s2Li2": "Jeśli z przyczyn losowych nie będę mogła zrealizować zamówienia, poinformuję Cię o tym i zwrócę pełną kwotę",
     "s3H": "§3 Ceny i płatność",
-    "s3P": "Ceny są podawane w złotych polskich (PLN) w polskiej wersji sklepu i w euro (EUR) w pozostałych wersjach językowych, w których można też wybrać w nagłówku funty brytyjskie (GBP). Wszystkie ceny są cenami brutto. Płatność następuje w walucie widocznej w koszyku. Koszt wysyłki jest widoczny w koszyku przed potwierdzeniem zakupu i zostaje doliczony do kwoty zamówienia. Płatność obsługuje bezpieczny zewnętrzny operator płatności — Stripe.",
+    "s3P": "Ceny są podawane w złotych polskich (PLN) w polskiej wersji sklepu i w euro (EUR) w pozostałych wersjach językowych, w których można też wybrać w nagłówku funty brytyjskie (GBP). Wszystkie ceny są cenami brutto. Płatność następuje w walucie widocznej w koszyku. Koszt wysyłki jest widoczny w koszyku przed potwierdzeniem zakupu i zostaje doliczony do kwoty zamówienia. Wysyłka jest bezpłatna, gdy wartość zamówionych prac po odjęciu rabatu wynosi co najmniej {freePln}, {freeEur} albo {freeGbp}, w zależności od waluty zamówienia. Płatność obsługuje bezpieczny zewnętrzny operator płatności — Stripe.",
     "s4H": "§4 Realizacja i wysyłka",
     "s4P": "Zamówienie jest realizowane do 2 dni roboczych od zaksięgowania płatności. Dostawa do paczkomatu lub punktu InPost trwa do 4 dni roboczych w Hiszpanii i do 7 dni roboczych w pozostałych krajach, do których prowadzona jest wysyłka. Szczegóły kosztów i terminów znajdziesz na stronie <link>Dostawa i zwroty</link>.",
     "s5H": "§5 Odstąpienie od umowy",

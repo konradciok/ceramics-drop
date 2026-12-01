@@ -42,9 +42,15 @@ type Props = {
    * focus: the caller moves focus to the new cart line.
    */
   onAddedLast?: (id: string) => void;
+  /**
+   * Amount still missing to free delivery, in the display currency (B6).
+   * Absent without a threshold or once it is reached: then the strip ranks
+   * cheapest-first as before.
+   */
+  remaining?: number;
 };
 
-export function CartAddOns({ candidates, cartIds, cartFamilies, availableIds, impressionSent, onImpression, onAddedLast }: Props) {
+export function CartAddOns({ candidates, cartIds, cartFamilies, availableIds, remaining, impressionSent, onImpression, onAddedLast }: Props) {
   const t = useTranslations();
   const currency = useCurrency();
   const { fmt, code: analyticsCurrency } = currencyFormatter(currency);
@@ -67,6 +73,7 @@ export function CartAddOns({ candidates, cartIds, cartFamilies, availableIds, im
           cartFamilies: families,
           availableIds,
           priceOf: (p) => priceOfCurrency(p, currency),
+          remaining,
         })
       : [];
   const pickKey = picks.map((p) => p.id).join('|');

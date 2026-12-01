@@ -323,12 +323,14 @@
     "shipsFrom": "Pakete gehen innerhalb von 2 Werktagen nach Zahlungseingang in Spanien auf den Weg.",
     "shipsFromDays": "Pakete gehen innerhalb von 2 Werktagen nach Zahlungseingang in Spanien auf den Weg; die Lieferung dauert bis zu {days} Werktage.",
     "assurance": "Kommt ein Stück beschädigt an, <damage>erhältst du ein anderes aus dem Drop oder den vollen Betrag inklusive Versand zurück</damage>. <returns>14 Tage Widerrufsrecht</returns>.",
-    "reservedNote": "Jemand schließt gerade den Kauf dieses Stücks ab. Kommt er nicht zustande, ist das Stück wieder im Shop — meist innerhalb von fünfzehn Minuten."
+    "reservedNote": "Jemand schließt gerade den Kauf dieses Stücks ab. Kommt er nicht zustande, ist das Stück wieder im Shop — meist innerhalb von fünfzehn Minuten.",
+    "freeFrom": "Kostenloser Versand ab {amount} Bestellwert.",
+    "freeDelivery": "Dieses Stück wird kostenlos versendet."
   },
   "cart": {
     "addons": {
       "title": "Ins selbe Paket legen",
-      "lead": "Der Versand kostet gleich viel — eine Gebühr gilt für das ganze Paket.",
+      "lead": "Eine Gebühr gilt für das ganze Paket — ein weiteres Stück erhöht sie nie.",
       "add": "Hinzufügen",
       "addLabel": "Hinzufügen: {name}"
     },
@@ -391,7 +393,12 @@
     },
     "removed": "Entfernt: {name}.",
     "undo": "Rückgängig",
-    "perParcel": "Eine Gebühr für das ganze Paket, egal wie viele Stücke du bestellst."
+    "perParcel": "Eine Gebühr für das ganze Paket, egal wie viele Stücke du bestellst.",
+    "freeShip": {
+      "remaining": "Noch {amount} bis zum kostenlosen Versand.",
+      "unlocked": "Dein Versand ist kostenlos.",
+      "label": "Fortschritt bis zum kostenlosen Versand"
+    }
   },
   "ship": {
     "paczkomatT": "InPost-Paketstation oder Abholpunkt",
@@ -617,11 +624,12 @@
     "toc4": "Abholung",
     "toc5": "Rücksendungen",
     "toc6": "Schäden",
-    "updated": "Aktualisiert: November 2026",
+    "updated": "Aktualisiert: Dezember 2026",
     "s1H": "Versand",
-    "s1P": "Ich versende aus Spanien <strong>an InPost-Paketstationen und Abholpunkte</strong> in Spanien, Polen, Portugal, Frankreich, Deutschland, Belgien, den Niederlanden und Italien. Die Versandkosten sind unabhängig davon, wie viele Stücke du bestellst — wenn du mehrere kaufst, reisen sie zusammen in einem Paket.",
+    "s1P": "Ich versende aus Spanien <strong>an InPost-Paketstationen und Abholpunkte</strong> in Spanien, Polen, Portugal, Frankreich, Deutschland, Belgien, den Niederlanden und Italien. Du zahlst eine Gebühr für das ganze Paket, und ein weiteres Stück erhöht sie nie — wenn du mehrere kaufst, reisen sie zusammen in einem Paket.",
     "s1Li1": "Spanien (Festland und Balearen) — {lockerEs}",
     "s1Li1c": "Polen, Portugal, Frankreich, Deutschland, Belgien, Niederlande, Italien — {lockerEu}",
+    "s1LiFree": "Bestellungen ab {freeFrom} (Warenwert nach Abzug eines Rabatts) — kostenloser Versand",
     "s1Li1b": "InPost Kurier, ganz Polen — {courier}",
     "s1Li2": "Abholung auf Teneriffa — kostenlos",
     "s1Li3": "Kanarische Inseln und andere Länder — schreib mir, ich berechne den Versand individuell",
@@ -653,7 +661,7 @@
     "toc5": "§5 Widerrufsrecht",
     "toc6": "§6 Reklamationen",
     "toc7": "§7 Schlussbestimmungen",
-    "updated": "Version: November 2026",
+    "updated": "Version: Dezember 2026",
     "s1H": "§1 Allgemeine Bestimmungen",
     "s1P1": "Der Online-Shop Anna Ciok Studio wird vom Studio von Anna Ciok mit Sitz in San Pedro Abajo 12, 38500 Guimar, Teneriffa, Spanien — Kanarische Inseln betrieben. Du kannst die Verkäuferin unter <link>ania@ciok.art</link> erreichen.",
     "s1P2": "Die zum Verkauf stehenden Artikel sind handbemalte Keramikstücke. Jedes Stück ist das einzige Exemplar — einmal verkauft, verschwindet es aus dem Angebot und wird nicht neu gefertigt.",
@@ -662,7 +670,7 @@
     "s2Li1": "Da jedes Stück einzigartig ist, kann ein bestimmtes Stück nur einmal verkauft werden",
     "s2Li2": "Falls ich aus Gründen außerhalb meiner Kontrolle eine Bestellung nicht erfüllen kann, informiere ich dich sofort und erstatte den vollen Betrag",
     "s3H": "§3 Preise & Zahlung",
-    "s3P": "Die Preise werden in der polnischen Version des Shops in polnischen Złoty (PLN) und in den übrigen Sprachversionen in Euro (EUR) angegeben; dort lassen sich im Header auch Britische Pfund (GBP) wählen. Alle Preise sind Bruttopreise. Bezahlt wird in der im Warenkorb angezeigten Währung. Die Versandkosten werden im Warenkorb vor der Bestätigung angezeigt und zum Bestellbetrag addiert. Die Zahlung wird über einen sicheren externen Zahlungsanbieter, Stripe, abgewickelt.",
+    "s3P": "Die Preise werden in der polnischen Version des Shops in polnischen Złoty (PLN) und in den übrigen Sprachversionen in Euro (EUR) angegeben; dort lassen sich im Header auch Britische Pfund (GBP) wählen. Alle Preise sind Bruttopreise. Bezahlt wird in der im Warenkorb angezeigten Währung. Die Versandkosten werden im Warenkorb vor der Bestätigung angezeigt und zum Bestellbetrag addiert. Der Versand ist kostenlos, wenn der Wert der bestellten Stücke nach Abzug eines Rabatts mindestens {freePln}, {freeEur} bzw. {freeGbp} beträgt, je nach Bestellwährung. Die Zahlung wird über einen sicheren externen Zahlungsanbieter, Stripe, abgewickelt.",
     "s4H": "§4 Erfüllung & Versand",
     "s4P": "Die Bestellung wird innerhalb von 2 Werktagen nach Zahlungseingang bearbeitet. Die Lieferung an eine InPost-Paketstation oder einen Abholpunkt dauert in Spanien bis zu 4 Werktage und in den anderen Ländern, in die wir liefern, bis zu 7 Werktage. Details zu Kosten und Zeitrahmen sind auf der Seite <link>Versand & Rücksendungen</link> beschrieben.",
     "s5H": "§5 Widerrufsrecht",
