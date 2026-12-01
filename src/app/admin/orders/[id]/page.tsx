@@ -185,6 +185,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           {/* Actions */}
           <div className="adm-panel">
             <h3>Akcje</h3>
+            <div className="adm-actions adm-actions--top">
+              <Link className="adm-btn" href={`/admin/orders/${order.id}/print?auto=1`} target="_blank">
+                PDF do druku
+              </Link>
+            </div>
             <OrderActions
               orderId={order.id}
               status={order.status}

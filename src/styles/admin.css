@@ -751,3 +751,67 @@
   border-radius: var(--r-sharp); background: #fff;
 }
 .adm-promo-grid .adm-promo-check { flex-direction: row; align-items: center; gap: 10px; }
+
+/* ── Printable order sheet (/admin/orders/[id]/print) ─────────────────────
+   One A4 page per order: photo grid, then the shipping block. The grid gets
+   denser as the order grows (4 → 5 → 6 per row, smaller photos) so up to
+   ~24 pieces still fit one page. On screen it previews as a white sheet;
+   in print the admin chrome disappears and the sheet fills the page. Long
+   orders flow onto further pages (padding repeats via box-decoration-break). */
+.adm-print-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  max-width: 210mm; margin: 0 auto 16px;
+}
+.adm-print-toolbar .adm-back { margin-bottom: 0; }
+.adm-sheet {
+  box-sizing: border-box; width: 100%; max-width: 210mm; min-height: 297mm; margin: 0 auto;
+  padding: 12mm 14mm; background: #fff; color: #1b140e;
+  box-shadow: 0 1px 8px rgba(58, 40, 24, .15); font-size: 10.5pt; line-height: 1.35;
+}
+.adm-sheet .adm-mono { font-size: inherit; }
+.adm-sheet-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8mm;
+  border-bottom: 1px solid #1b140e; padding-bottom: 3mm; margin-bottom: 6mm;
+}
+.adm-sheet-head h1 { font-size: 17pt; font-weight: 600; margin: 0; }
+.adm-sheet h2 {
+  font-size: 9pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: #6b5a4a; margin: 0 0 3mm;
+}
+.adm-sheet-items {
+  list-style: none; margin: 0 0 8mm; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5mm 4mm;
+}
+.adm-sheet-items li { break-inside: avoid; }
+.adm-sheet-items img, .adm-sheet-noimg {
+  display: block; width: 100%; height: 38mm; object-fit: contain; background: #f4efe8;
+}
+.adm-sheet-item-label { font-size: 9.5pt; font-weight: 600; margin-top: 1.5mm; }
+.adm-sheet-item-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8pt; color: #6b5a4a; }
+.adm-sheet-items--dense { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4mm 3mm; }
+.adm-sheet-items--dense img, .adm-sheet-items--dense .adm-sheet-noimg { height: 29mm; }
+.adm-sheet-items--compact { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3mm 3mm; }
+.adm-sheet-items--compact img, .adm-sheet-items--compact .adm-sheet-noimg { height: 23mm; }
+.adm-sheet-items--dense .adm-sheet-item-label,
+.adm-sheet-items--compact .adm-sheet-item-label { font-size: 8.5pt; }
+.adm-sheet-ship { break-inside: avoid; border-top: 1px solid #d8cfc4; padding-top: 5mm; }
+.adm-sheet-ship dl { display: grid; grid-template-columns: 36mm 1fr; align-items: baseline; gap: 2.5mm 4mm; margin: 0; }
+.adm-sheet-ship dt { color: #6b5a4a; }
+.adm-sheet-ship dd { margin: 0; font-weight: 500; }
+.adm-sheet-big { font-size: 15pt; font-weight: 700; }
+.adm-sheet-point-details { font-size: 9pt; font-weight: 400; color: #6b5a4a; margin-top: 1mm; }
+.adm-sheet-review { font-size: 9pt; color: #a23b2e; }
+
+@media print {
+  @page { size: A4; margin: 0; }
+  html, body, .adm { background: #fff !important; }
+  /* 100vh = a whole page in print; anything after it would spill a blank page 2. */
+  .adm { min-height: 0; }
+  .adm-top, .adm-print-toolbar { display: none !important; }
+  .adm-main { max-width: none; margin: 0; padding: 0; }
+  .adm-sheet {
+    max-width: none; min-height: 0; margin: 0; box-shadow: none;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+    print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+}
