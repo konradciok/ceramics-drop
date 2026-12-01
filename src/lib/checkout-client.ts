@@ -1,4 +1,5 @@
 import { SELLABLE_CURRENCIES, type Currency } from './currency';
+import { freeShippingThreshold, shippingAfterThreshold } from './free-shipping';
 
 /**
  * The amounts POST /api/checkout actually priced the order from — minor units,
@@ -99,6 +100,26 @@ export function resolveConfirmedAmounts(
   const parsed = parseCheckoutAmounts(amounts);
   if (!parsed) return { ok: false };
   return { ok: true, amounts: parsed };
+}
+
+/**
+ * The cart's delivery estimate in MAJOR units: the method's published fee,
+ * or 0 once the cart's net merchandise (subtotal − promo discount) reaches the
+ * free-shipping threshold — the same rule checkout charges by
+ * (src/lib/checkout-charge.ts).
+ */
+export function cartShippingEstimate({
+  currency,
+  base,
+  subtotal,
+  discount,
+}: {
+  currency: Currency;
+  base: number;
+  subtotal: number;
+  discount: number;
+}): number {
+  return shippingAfterThreshold(base, subtotal - discount, freeShippingThreshold(currency));
 }
 
 /** Cart-summary figures in MAJOR units, plus which side they came from. */

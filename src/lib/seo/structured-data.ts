@@ -5,6 +5,7 @@ import { getCategory, getProductsByCategory, productDisplayName } from '@/lib/pr
 import { COURIER_ENABLED, PRICE_EUR } from '@/lib/pricing';
 import type { ShippingRatesBundle } from '@/lib/shipping-rates/last-known-good';
 import { deliveryRatesFor } from '@/lib/shipping-rates/delivery-rates';
+import { freeShippingThreshold, shippingAfterThreshold } from '@/lib/free-shipping';
 import { checkoutCountries, DESTINATIONS, type DestinationCountry } from '@/lib/delivery/destinations';
 import { SITE_NAME, SITE_URL, PRODUCT_BRAND_NAME, STUDIO } from '@/lib/site';
 import { absoluteUrl } from '@/lib/seo/urls';
@@ -39,13 +40,19 @@ function resolveDescription(override: string | undefined, rawNotes: unknown, not
  * the destination registry: Spain 4, elsewhere 7 business days). Handling is
  * the owner-confirmed term (shipping.s2P): orders are fulfilled within 2
  * business days. The courier rate (PL only) appears only with COURIER_ENABLED.
+ *
+ * `price` is the offer's own price in the JSON-LD currency: when that piece
+ * alone reaches the free-shipping threshold, every rate is 0 — what checkout
+ * charges for a cart holding only it. No schema.org threshold property is
+ * emitted; there is no standard one.
  */
-function shippingDetailsFor(locale: Locale, shipping: Pick<ShippingRatesBundle, 'domestic' | 'lockers'>) {
+function shippingDetailsFor(locale: Locale, shipping: Pick<ShippingRatesBundle, 'domestic' | 'lockers'>, price: number) {
   const currency = locale === 'pl' ? 'PLN' : 'EUR';
   const key = locale === 'pl' ? 'pln' : 'eur';
-  const rate = (country: DestinationCountry, value: number) => ({
+  const threshold = freeShippingThreshold(key);
+  const rate = (country: DestinationCountry, base: number) => ({
     '@type': 'OfferShippingDetails' as const,
-    shippingRate: { '@type': 'MonetaryAmount' as const, value, currency },
+    shippingRate: { '@type': 'MonetaryAmount' as const, value: shippingAfterThreshold(base, price, threshold), currency },
     shippingDestination: { '@type': 'DefinedRegion' as const, addressCountry: country },
     deliveryTime: {
       '@type': 'ShippingDeliveryTime' as const,
@@ -140,6 +147,7 @@ export async function collectionSchema({ slug, locale, t, tRaw, soldIds = [], sh
   const homeUrl = absoluteUrl(locale, '/');
   const collectionUrl = absoluteUrl(locale, `/${slug}`);
   const rawNotes = tRaw?.(`notes.${slug}`);
+  const offerPrice = locale === 'pl' ? category.price : PRICE_EUR[slug];
 
   return {
     '@context': 'https://schema.org',
@@ -167,11 +175,11 @@ export async function collectionSchema({ slug, locale, t, tRaw, soldIds = [], sh
             brand: { '@type': 'Brand', name: PRODUCT_BRAND_NAME },
             offers: {
               '@type': 'Offer',
-              price: locale === 'pl' ? category.price : PRICE_EUR[slug],
+              price: offerPrice,
               priceCurrency: locale === 'pl' ? 'PLN' : 'EUR',
               availability: availabilityFor(p.sold || sold.has(p.id), p.onlineAvailable === true && !showroom.has(p.id)),
               url: absoluteUrl(locale, `/${slug}/${p.id}`),
-              shippingDetails: shippingDetailsFor(locale, shipping),
+              shippingDetails: shippingDetailsFor(locale, shipping, offerPrice),
               hasMerchantReturnPolicy: merchantReturnPolicy(),
             },
           },
@@ -250,6 +258,7 @@ export function productSchema({ product, locale, t, tRaw, description: descripti
   const collectionUrl = absoluteUrl(locale, `/${product.category}`);
   const productUrl = absoluteUrl(locale, `/${product.category}/${product.id}`);
   const images = [product.image, ...(product.gallery ?? [])].map((img) => `${SITE_URL}${img}`);
+  const offerPrice = locale === 'pl' ? product.price : PRICE_EUR[product.category];
 
   return {
     '@context': 'https://schema.org',
@@ -277,12 +286,12 @@ export function productSchema({ product, locale, t, tRaw, description: descripti
         ],
         offers: {
           '@type': 'Offer',
-          price: locale === 'pl' ? product.price : PRICE_EUR[product.category],
+          price: offerPrice,
           priceCurrency: locale === 'pl' ? 'PLN' : 'EUR',
           // Showroom pieces are not purchasable — never advertise them InStock.
           availability: availabilityFor(product.sold, product.onlineAvailable === true && !product.showroom),
           url: productUrl,
-          shippingDetails: shippingDetailsFor(locale, shipping),
+          shippingDetails: shippingDetailsFor(locale, shipping, offerPrice),
           hasMerchantReturnPolicy: merchantReturnPolicy(),
         },
       },

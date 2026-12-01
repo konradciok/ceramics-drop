@@ -6,12 +6,18 @@
    its code default, so a surface still reading a constant cannot pass. */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Locale } from '@/i18n/routing';
 import { PRINT_COUNTRIES, type InternationalShippingRates } from '@/lib/print-shipping';
 import { registryProductsByCategory } from '@/lib/products';
 import { productSchema } from '@/lib/seo/structured-data';
 import { CODE_SHIPPING_RATES, type ShippingRatesBundle } from './last-known-good';
+import { deliveryRatesFor } from './delivery-rates';
+import { checkoutCharge } from '@/lib/checkout-charge';
+import { cartShippingEstimate } from '@/lib/checkout-client';
+import { pdpDeliveryQuote } from '@/lib/pdp-delivery';
+import { PRICE_EUR, shippingOfCurrency } from '@/lib/pricing';
+import type { Product } from '@/lib/types';
 
 const PUBLISHED: ShippingRatesBundle = {
   domestic: {
@@ -30,6 +36,13 @@ const PUBLISHED: ShippingRatesBundle = {
     eu: { pln: 71, eur: 17, gbp: 15 },
   },
 };
+
+// The free-shipping threshold seam (src/lib/free-shipping.ts); unset unless a test sets it.
+const freeShipping = vi.hoisted(() => ({ threshold: {} as Partial<Record<'pln' | 'eur' | 'gbp', number>> }));
+vi.mock('@/lib/free-shipping', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/free-shipping')>();
+  return { ...actual, freeShippingThreshold: (c: 'pln' | 'eur' | 'gbp') => freeShipping.threshold[c] ?? null };
+});
 
 vi.mock('./get', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./get')>();
@@ -77,6 +90,58 @@ describe('JSON-LD', () => {
     expect(pl.map((d) => d.shippingRate.value)).toEqual(pl.map(expected('pln')));
     const en = shippingOf(productSchema({ product, locale: 'en' as Locale, t, tRaw, shipping: PUBLISHED }) as never);
     expect(en.map((d) => d.shippingRate.value)).toEqual(en.map(expected('eur')));
+  });
+});
+
+/* The free-shipping threshold must flip every surface at the same line: a cart
+   showing free delivery that checkout then charges for (or the reverse), or a
+   JSON-LD rate the landing page contradicts, is the same bug as a stale rate. */
+describe('free-shipping threshold: checkout, cart, PDP and JSON-LD agree', () => {
+  afterEach(() => {
+    freeShipping.threshold = {};
+  });
+
+  const mug = { ...registryProductsByCategory('kubki')[0], sold: false, onlineAvailable: true };
+  const largeVase = { ...registryProductsByCategory('wazony-duze')[0], sold: false, onlineAvailable: true };
+
+  /** Delivery to `country` for a one-piece cart holding `product`, as each surface computes it. */
+  const surfaces = (product: Product, locale: 'pl' | 'en', country: 'PL' | 'ES') => {
+    const currency = locale === 'pl' ? 'pln' : 'eur';
+    const price = locale === 'pl' ? product.price : PRICE_EUR[product.category];
+    const base = shippingOfCurrency(currency, 'paczkomat', deliveryRatesFor(PUBLISHED, country));
+    const jsonLd = shippingOf(productSchema({ product, locale: locale as Locale, t, tRaw, shipping: PUBLISHED }) as never)
+      .find((d) => d.shippingDestination.addressCountry === country)!.shippingRate.value;
+    return {
+      base,
+      checkout: checkoutCharge({ currency, subtotalMinor: price * 100, baseShippingMinor: base * 100, promo: null }).shipping / 100,
+      cart: cartShippingEstimate({ currency, base, subtotal: price, discount: 0 }),
+      pdp: pdpDeliveryQuote({
+        item: price,
+        currency,
+        shipping: PUBLISHED,
+        countries: ['ES', 'PL'],
+        visitor: { country, known: true },
+        courierEnabled: false,
+        pickupEnabled: false,
+      }).rows[0].price,
+      jsonLd,
+    };
+  };
+
+  it.each([
+    ['pl', 'PL'],
+    ['pl', 'ES'],
+    ['en', 'PL'],
+    ['en', 'ES'],
+  ] as const)('%s locale, delivery to %s', (locale, country) => {
+    freeShipping.threshold = { pln: largeVase.price, eur: PRICE_EUR['wazony-duze'] };
+    // Below the threshold: all four charge the published zone rate.
+    const below = surfaces(mug, locale, country);
+    expect(below.base).toBeGreaterThan(0);
+    expect(below).toEqual({ base: below.base, checkout: below.base, cart: below.base, pdp: below.base, jsonLd: below.base });
+    // At the threshold: all four waive it.
+    const at = surfaces(largeVase, locale, country);
+    expect(at).toEqual({ base: at.base, checkout: 0, cart: 0, pdp: 0, jsonLd: 0 });
   });
 });
 

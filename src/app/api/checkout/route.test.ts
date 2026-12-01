@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PromoCode } from '@/lib/promo';
 
 type PgError = { code: string; message: string } | null;
@@ -220,6 +220,21 @@ const loadShippingRatesFromDb = vi.fn(async () => ({
   lockers: DEFAULT_LOCKER_SHIPPING,
 }));
 vi.mock('@/lib/shipping-rates/load', () => ({ loadShippingRatesFromDb }));
+
+// The free-shipping threshold seam (src/lib/free-shipping.ts). null = unset,
+// as in production until the owner switches it on; the threshold suite below
+// injects a value. The pure helpers stay real.
+let freeShippingThresholdValue: number | null = null;
+vi.mock('@/lib/free-shipping', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/free-shipping')>();
+  return { ...actual, freeShippingThreshold: () => freeShippingThresholdValue };
+});
+
+// The gift-card-balance branch hands the priced order to this server module.
+const checkoutWithGiftCard = vi.fn<(args: { order: Record<string, unknown> }) => Promise<{ client_secret: string }>>(
+  async () => ({ client_secret: 'cs_balance' }),
+);
+vi.mock('@/server/gift-card-checkout', () => ({ checkoutWithGiftCard }));
 
 const sendCheckoutStartedEvent = vi.fn(async () => {});
 vi.mock('@/lib/resend-events', () => ({ sendCheckoutStartedEvent }));
@@ -2285,6 +2300,150 @@ describe('POST /api/checkout', () => {
         errSpy.mockRestore();
         vi.unstubAllEnvs();
       }
+    });
+  });
+  describe('free-shipping threshold', () => {
+    // Mock price list: Poland's locker zone ('eu') is 20 zł, Spain's 43 zł.
+    // Threshold 100 zł = 10 000 gr, measured on subtotal − promo discount.
+    const lockerPl = () =>
+      validateDelivery.mockReturnValueOnce(paczkomatDelivery as unknown as ReturnType<typeof validateDelivery>);
+    const cartOf = (unitPrice: number) =>
+      validateCart.mockReturnValueOnce({ ok: true as const, items: [{ product_id: 'k01', unit_price: unitPrice }] });
+    const lockerBody = (overrides: Record<string, unknown> = {}) =>
+      makeCheckoutBody({
+        attemptId: VALID_ATTEMPT_ID,
+        delivery_method: 'paczkomat',
+        target_point: 'WAW01A',
+        contact: { email: 'anna@example.com', first_name: 'Anna', last_name: 'Ciok', phone: '+48123456789' },
+        ...overrides,
+      });
+    const post = async (body: Record<string, unknown>) => {
+      const { POST } = await import('./route');
+      return POST(new Request('http://localhost/api/checkout', { method: 'POST', body: JSON.stringify(body) }));
+    };
+    const percentPromo = (): PromoCode => ({
+      id: '11111111-2222-4333-8444-555555555555',
+      code: 'TEN',
+      kind: 'percent',
+      percent: 10,
+      amount_pln: null,
+      amount_eur: null,
+      amount_gbp: null,
+      applies_to: 'all',
+      active: true,
+      starts_at: null,
+      expires_at: null,
+      max_redemptions: null,
+      newsletter_welcome: false,
+      campaign: null,
+      source: 'admin',
+      source_order_id: null,
+    });
+
+    beforeEach(() => {
+      freeShippingThresholdValue = 100;
+    });
+    afterEach(() => {
+      freeShippingThresholdValue = null;
+    });
+
+    it.each([
+      ['just below', 9_999, 2_000],
+      ['exactly at', 10_000, 0],
+      ['above', 12_000, 0],
+    ])('%s the threshold', async (_, subtotal, shipping) => {
+      lockerPl();
+      cartOf(subtotal);
+      const res = await post(lockerBody());
+      expect(res.status).toBe(200);
+      const total = subtotal + shipping;
+      expect((await res.json()).amounts).toEqual({ currency: 'pln', subtotal, shipping, discount: 0, total });
+      expect(createPaymentIntent).toHaveBeenCalledWith(expect.objectContaining({ amount: total }), expect.anything());
+      expect(insertOrders).toHaveBeenCalledWith(expect.objectContaining({ subtotal, shipping, total }));
+    });
+
+    it('a promo that pushes the cart below the threshold keeps shipping charged', async () => {
+      lockerPl();
+      cartOf(10_500); // −10% → 9 450 net < 10 000
+      fetchPromoByCode.mockResolvedValueOnce({ promo: percentPromo(), redemptionCount: 0 });
+      const res = await post(lockerBody({ promo_code: 'TEN' }));
+      expect(res.status).toBe(200);
+      expect((await res.json()).amounts).toEqual({ currency: 'pln', subtotal: 10_500, shipping: 2_000, discount: 1_050, total: 11_450 });
+    });
+
+    it('a promo with the net still above the threshold: free shipping, discount unchanged', async () => {
+      lockerPl();
+      cartOf(12_000); // −10% → 10 800 net ≥ 10 000
+      fetchPromoByCode.mockResolvedValueOnce({ promo: percentPromo(), redemptionCount: 0 });
+      const res = await post(lockerBody({ promo_code: 'TEN' }));
+      expect(res.status).toBe(200);
+      expect((await res.json()).amounts).toEqual({ currency: 'pln', subtotal: 12_000, shipping: 0, discount: 1_200, total: 10_800 });
+      expect(insertOrders).toHaveBeenCalledWith(expect.objectContaining({ discount: 1_200, shipping: 0, total: 10_800 }));
+    });
+
+    it('one threshold for every zone: Spain (43 zł) is waived and charged at the same line as Poland', async () => {
+      const spainDelivery = {
+        ok: true as const,
+        delivery: {
+          method: 'paczkomat',
+          contact: { email: 'ana@example.com', first_name: 'Ana', last_name: 'García', phone: '+34600100200' },
+          country: 'ES',
+          service_point_id: '10544',
+        },
+      };
+      const point = { id: '10544', code: 'ES009299', carrier: 'inpost_es', name: 'Locker', street: 'Calle Mayor', house_number: '1', post_code: '28013', city: 'Madrid', country: 'ES' };
+      const spainBody = makeCheckoutBody({
+        delivery_method: 'paczkomat',
+        delivery_country: 'ES',
+        service_point_id: '10544',
+        contact: spainDelivery.delivery.contact,
+      });
+      for (const [subtotal, shipping] of [[9_999, 4_300], [10_000, 0]] as const) {
+        validateDelivery.mockReturnValueOnce(spainDelivery as unknown as ReturnType<typeof validateDelivery>);
+        verifyCheckoutServicePoint.mockResolvedValueOnce({ ok: true, point });
+        cartOf(subtotal);
+        insertOrders.mockClear();
+        expect((await post(spainBody)).status).toBe(200);
+        expect(insertOrders).toHaveBeenCalledWith(expect.objectContaining({ delivery_country: 'ES', subtotal, shipping }));
+      }
+    });
+
+    it('a private-sale checkout is priced by the same rule', async () => {
+      lockerPl();
+      cartOf(10_000);
+      loadActivePrivateSale.mockResolvedValueOnce({ id: 'ps_1', product_ids: ['k01'] });
+      const res = await post(lockerBody({ private_sale_token: 'tok_abc' }));
+      expect(res.status).toBe(200);
+      expect(insertOrders).toHaveBeenCalledWith(
+        expect.objectContaining({ private_sale_id: 'ps_1', subtotal: 10_000, shipping: 0, total: 10_000 }),
+      );
+    });
+
+    it('a gift-card-balance checkout is priced by the same rule (the balance never lowers the measured amount)', async () => {
+      for (const [subtotal, shipping] of [[9_999, 2_000], [10_000, 0]] as const) {
+        lockerPl();
+        cartOf(subtotal);
+        checkoutWithGiftCard.mockClear();
+        const res = await post(lockerBody({ gift_card_code: 'GIFT-ABC' }));
+        expect(res.status).toBe(200);
+        expect(checkoutWithGiftCard).toHaveBeenCalledWith(
+          expect.objectContaining({ order: expect.objectContaining({ subtotal, shipping, total: subtotal + shipping }) }),
+        );
+      }
+    });
+
+    it('gift-card carts keep zero shipping whatever the threshold', async () => {
+      freeShippingThresholdValue = 1_000_000;
+      validateCart.mockReturnValueOnce({ ok: true, items: [GIFT_CARD_ITEM] } as unknown as ReturnType<typeof validateCart>);
+      const { POST } = await import('./route');
+      const res = await POST(
+        new Request('http://localhost/api/checkout', {
+          method: 'POST',
+          body: JSON.stringify({ ids: [GIFT_CARD_ITEM.product_id], locale: 'pl', contact: { email: 'anna@example.com', first_name: 'Anna', last_name: 'Ciok' } }),
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(insertOrders).toHaveBeenCalledWith(expect.objectContaining({ shipping: 0, total: 50_000 }));
     });
   });
 });

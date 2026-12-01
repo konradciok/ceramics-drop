@@ -42,6 +42,7 @@ import type { CheckoutDestinationOption } from '@/lib/shipping-rates/delivery-ra
 import {
   attemptIdentityKey,
   cartSummaryAmounts,
+  cartShippingEstimate,
   checkoutPreBodyError,
   resolveConfirmedAmounts,
   readSentMarketingOptIn,
@@ -495,14 +496,21 @@ export function CartView({
     destinations.find((d) => d.country === deliveryCountry) ??
     destinations.find((d) => d.country === defaultCountry) ??
     destinations[0];
-  const shippingOf = (method: ShipId) => shippingOfCurrency(currency, method, destination.rates);
   const subtotal = lines.reduce((s, l) => s + priceOfLine(l), 0);
-  // `destination.rates` is the same published table checkout resolves for
-  // this country via getShippingRatesForCheckout, so what's shown here always
-  // matches what the buyer is charged.
-  const shipCost = shippingOf(ship);
   // Server preview is in minor units; the cart's own math is in major units.
   const promoDiscount = promo ? promo.discount / 100 : 0;
+  // `destination.rates` is the same published table checkout resolves for
+  // this country via getShippingRatesForCheckout, and the free-shipping
+  // threshold is applied by the same rule (net of the promo discount), so
+  // what's shown here always matches what the buyer is charged.
+  const shippingOf = (method: ShipId) =>
+    cartShippingEstimate({
+      currency,
+      base: shippingOfCurrency(currency, method, destination.rates),
+      subtotal,
+      discount: promoDiscount,
+    });
+  const shipCost = shippingOf(ship);
   const total = subtotal + shipCost - promoDiscount;
   const cardSplit = giftCard?.currency === chargeCurrency && total > 0
     ? splitGiftCardPayment(Math.round(total * 100), giftCard.available, STRIPE_MINIMUM_MINOR[chargeCurrency]) : null;
@@ -1314,8 +1322,9 @@ export function CartView({
   );
 
   const priceLabel = (id: ShipId) => {
-    if (id === 'paczkomat') return t('ship.paczkomatPrice', { price: fmt(shippingOf('paczkomat')) });
-    return shippingOf(id) > 0 ? fmt(shippingOf(id)) : t('cart.free');
+    const price = shippingOf(id);
+    if (price === 0) return t('cart.free');
+    return id === 'paczkomat' ? t('ship.paczkomatPrice', { price: fmt(price) }) : fmt(price);
   };
 
   // Stripe Elements UI in the buyer's language. de is a valid Stripe locale.

@@ -66,9 +66,9 @@ Listed so nobody "helpfully" adds them later:
 | [ ] B1 | `feat(analytics): Clarity funnel events and PII masking` | none | none | S |
 | [x] B2 | `feat(shop): family chips filter the shop` | none | none | S |
 | [ ] B3 | `feat(pdp): size next to the price, measure on mixed tiles, family scale slide` | none | none for code | S–M |
-| [ ] B4 | `feat(checkout): free-shipping threshold engine (dark)` | none | none (ships switched off) | M |
+| [x] B4 | `feat(checkout): free-shipping threshold engine (dark)` | none | none (ships switched off) | M |
 | [x] B5 | `feat(cart): add-ons for the same parcel` | none (threshold mode wired in B6; build plan, done: `../archive/2026-11-28-b5-cart-addons-implementation.md`) | copy approval | M |
-| [ ] B6 | `feat(cart): turn on the free-shipping threshold` | B4, B5 | **blocked: D1–D3** | S–M |
+| [ ] B6 | `feat(cart): turn on the free-shipping threshold` | B4, B5 | D1–D3 decided 2026-12-01; copy approval | S–M |
 | [ ] B7 | `feat(content): scale photos and capacities` | B3 | **blocked: D4, D5** | S (code) |
 | [ ] B8 | `docs(privacy): name session recordings; Clarity runbook` | B1 | **blocked: D6** | S |
 
@@ -78,7 +78,7 @@ B1, B2, B3 and B4 are independent and can run in parallel sessions.
 each other, and both are prerequisites of B6. They only pay off while there
 is something to buy, so neither should wait for B6's decision. B5 is useful
 on its own: it sells the flat per-parcel fee even with no threshold. B4 is
-needed only once B6 is decided. Ask for D1–D3 now so B6 can follow.
+needed only once B6 is decided. D1–D3 were decided on 2026-12-01, so B6 can follow.
 
 **Measuring.** Traffic is too small for A/B tests. Judge B4–B6 on orders, not
 sessions: average order value, pieces per order, and the share of orders at or
@@ -94,9 +94,9 @@ counts.
 
 | Id | Question | Recommendation |
 |---|---|---|
-| D1 | Free-shipping threshold per currency (PLN / EUR / GBP, whole units), or "no threshold" | Pick a value reachable with one more small piece added to a typical one-piece cart. Illustrations from the current price list (`src/lib/pricing.ts`): at **300 zł**, a mug + a small vase (95 + 239) qualifies, two medium plates (2 × 119) do not, and only a large vase or a large bowl qualifies on its own. At **70 €**, a mug + a small vase (25 + 58) qualifies. The cost is the locker fee on every qualifying order (today 65 zł / 15 € / 13 £ to Poland and the rest of the EU, 43 zł / 10 € / 9 £ within Spain). Margin is the owner's call. |
-| D2 | Is the threshold measured **after** a promo discount? | Yes: merchandise subtotal minus discount. Otherwise a code and the threshold stack. Gift-card balance is a payment method, not a discount, so it does not reduce the measured amount. |
-| D3 | One threshold for every destination, or a different one for the Spain zone? | One per currency for all zones. Simpler copy; the Spain zone is already cheaper. |
+| D1 | Free-shipping threshold per currency (PLN / EUR / GBP, whole units), or "no threshold" | Pick a value reachable with one more small piece added to a typical one-piece cart. Illustrations from the current price list (`src/lib/pricing.ts`): at **300 zł**, a mug + a small vase (95 + 239) qualifies, two medium plates (2 × 119) do not, and only a large vase or a large bowl qualifies on its own. At **70 €**, a mug + a small vase (25 + 58) qualifies. The cost is the locker fee on every qualifying order (today 65 zł / 15 € / 13 £ to Poland and the rest of the EU, 43 zł / 10 € / 9 £ within Spain). Margin is the owner's call. **Decided 2026-12-01: 500 zł / 120 € / 110 £.** |
+| D2 | Is the threshold measured **after** a promo discount? | Yes: merchandise subtotal minus discount. Otherwise a code and the threshold stack. Gift-card balance is a payment method, not a discount, so it does not reduce the measured amount. **Decided 2026-12-01: yes, after the discount.** |
+| D3 | One threshold for every destination, or a different one for the Spain zone? | One per currency for all zones. Simpler copy; the Spain zone is already cheaper. **Decided 2026-12-01: one per currency.** |
 | D4 | Capacity of mugs and bowls (ml), checked on real pieces | Needed before any "ml" appears. Today 300 ml for mugs appears only in a meta description. |
 | D5 | One "for scale" photo per family (mug in a hand, plate set with food, vase on a shelf next to a book…) | Shoot brief in B7. |
 | D6 | Privacy-policy wording naming Microsoft Clarity (session recordings, heatmaps, consent-gated) | Approve the wording in B8, ideally after a legal check. This plan is not legal advice. |
@@ -357,6 +357,13 @@ production behaviour does not change until B6.
   untouched: no behaviour change.
 - With a test threshold, the four surfaces agree in every case above.
 
+**As built (2026-12-01).** Done as planned, with these differences:
+- The checkout block lives in `src/lib/checkout-charge.ts` (`checkoutCharge()`), so the route and the parity test call the same code.
+- The cart rule is `cartShippingEstimate()` in `src/lib/checkout-client.ts`. The cart's delivery-option labels use it too, so a qualifying cart shows `cart.free` on the option as well as in the summary.
+- `pdpDeliveryQuote()` also returns `freeShipping: boolean`, for B6's "Free delivery" line.
+- Every surface reads the value through `freeShippingThreshold()`; tests mock that function.
+- Emails show only the total; admin, `/konto` and conversions read the stored `orders.shipping`. A stored 0 renders as "0,00 zł" there, as studio-pickup orders already do. No change was needed.
+
 ## B5 — Cart add-ons: "same parcel, same delivery fee"
 
 **Evidence.** The cart (`CartView.tsx`) offers nothing to add. The PDP has a
@@ -424,7 +431,7 @@ a true, strong argument the cart never makes. The benchmark's drawer has
 - No strip in the payment step or with a private-sale link.
 - Page weight: the candidate list is ≤ 3 per (family, price).
 
-## B6 — Turn on the threshold (blocked: D1–D3)
+## B6 — Turn on the threshold (D1–D3 decided 2026-12-01)
 
 **Do:**
 

@@ -1,8 +1,15 @@
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { afterEach, describe, it, expect, beforeAll, vi } from 'vitest';
 import type { Product } from '@/lib/types';
 vi.mock('@/lib/ceramic-sale-state', () => ({
   withCeramicSaleState: async (products: Product[]) => products.map((p) => ({ ...p, onlineAvailable: !p.sold && !p.showroom })),
 }));
+// The free-shipping threshold seam (src/lib/free-shipping.ts): unset unless a
+// test sets it, so every other expectation here sees the plain locker rates.
+const freeShipping = vi.hoisted(() => ({ threshold: {} as Partial<Record<'pln' | 'eur' | 'gbp', number>> }));
+vi.mock('@/lib/free-shipping', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/free-shipping')>();
+  return { ...actual, freeShippingThreshold: (c: 'pln' | 'eur' | 'gbp') => freeShipping.threshold[c] ?? null };
+});
 import { collectionSchema, organizationSchema, productSchema } from './structured-data';
 import { registryProductsByCategory } from '@/lib/products';
 import { PRICE_EUR } from '@/lib/pricing';
@@ -312,5 +319,51 @@ describe('productSchema', () => {
     const emptyGraph = productSchema({ product, locale: 'pl', t, tRaw, description: '', shipping: CODE_SHIPPING_RATES });
     const emptyNodes = emptyGraph['@graph'] as unknown as Record<string, unknown>[];
     expect(emptyNodes[1]['description']).toBe('test note');
+  });
+});
+
+describe('free-shipping threshold in shippingDetails', () => {
+  const offerOf = (graph: { '@graph': unknown[] }) =>
+    ((graph['@graph'] as Record<string, unknown>[]).find((n) => n['@type'] === 'Product') as { offers: { price: number; shippingDetails: ShippingDetail[] } }).offers;
+  const tRawNotes = () => ['note'];
+  const mug = { ...registryProductsByCategory('kubki')[0], sold: false, onlineAvailable: true };
+  const largeVase = { ...registryProductsByCategory('wazony-duze')[0], sold: false, onlineAvailable: true };
+
+  afterEach(() => {
+    freeShipping.threshold = {};
+  });
+
+  it('a piece below the threshold keeps every locker rate', () => {
+    freeShipping.threshold = { pln: largeVase.price + 1 };
+    const offer = offerOf(productSchema({ product: largeVase, locale: 'pl', t, tRaw: tRawNotes, shipping: CODE_SHIPPING_RATES }) as never);
+    expectShippingPerCountry(offer.shippingDetails, 'PLN');
+  });
+
+  it('a piece that reaches the threshold alone advertises free delivery to every country', () => {
+    freeShipping.threshold = { pln: largeVase.price };
+    const offer = offerOf(productSchema({ product: largeVase, locale: 'pl', t, tRaw: tRawNotes, shipping: CODE_SHIPPING_RATES }) as never);
+    expect(offer.shippingDetails.map((d) => d.shippingDestination.addressCountry)).toEqual(SHIP_COUNTRIES);
+    expect(offer.shippingDetails.every((d) => d.shippingRate.value === 0 && d.shippingRate.currency === 'PLN')).toBe(true);
+    // The cheaper mug on the same threshold still pays delivery.
+    const mugOffer = offerOf(productSchema({ product: mug, locale: 'pl', t, tRaw: tRawNotes, shipping: CODE_SHIPPING_RATES }) as never);
+    expectShippingPerCountry(mugOffer.shippingDetails, 'PLN');
+  });
+
+  it("non-pl locales measure the EUR offer price against the EUR threshold", () => {
+    freeShipping.threshold = { pln: 1, eur: PRICE_EUR['wazony-duze'] };
+    const vase = offerOf(productSchema({ product: largeVase, locale: 'en', t, tRaw: tRawNotes, shipping: CODE_SHIPPING_RATES }) as never);
+    expect(vase.shippingDetails.every((d) => d.shippingRate.value === 0 && d.shippingRate.currency === 'EUR')).toBe(true);
+    const cup = offerOf(productSchema({ product: mug, locale: 'en', t, tRaw: tRawNotes, shipping: CODE_SHIPPING_RATES }) as never);
+    expectShippingPerCountry(cup.shippingDetails, 'EUR');
+  });
+
+  it('collection offers apply the same rule per piece', async () => {
+    freeShipping.threshold = { pln: largeVase.price };
+    const graph = await collectionSchema({ slug: 'wazony-duze', locale: 'pl', t, tRaw, shipping: CODE_SHIPPING_RATES });
+    const list = (graph['@graph'] as unknown as Node[]).find((n) => n['@type'] === 'ItemList');
+    expect(list?.itemListElement?.length).toBeGreaterThan(0);
+    list?.itemListElement?.forEach(({ item }) => {
+      expect(item.offers.shippingDetails?.every((d) => d.shippingRate.value === 0)).toBe(true);
+    });
   });
 });
