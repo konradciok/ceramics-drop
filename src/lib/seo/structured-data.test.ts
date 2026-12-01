@@ -10,6 +10,17 @@ vi.mock('@/lib/free-shipping', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/free-shipping')>();
   return { ...actual, freeShippingThreshold: (c: 'pln' | 'eur' | 'gbp') => freeShipping.threshold[c] ?? null };
 });
+// Lets a test hand collectionSchema a family whose pieces carry their own
+// (CMS) prices; every other test reads the real registry.
+const familyOverride = vi.hoisted(() => ({ products: null as Product[] | null }));
+vi.mock('@/lib/products', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/products')>();
+  return {
+    ...actual,
+    getProductsByCategory: (slug: Parameters<typeof actual.getProductsByCategory>[0]) =>
+      familyOverride.products ? Promise.resolve(familyOverride.products) : actual.getProductsByCategory(slug),
+  };
+});
 import { collectionSchema, organizationSchema, productSchema } from './structured-data';
 import { registryProductsByCategory } from '@/lib/products';
 import { PRICE_EUR } from '@/lib/pricing';
@@ -331,6 +342,7 @@ describe('free-shipping threshold in shippingDetails', () => {
 
   afterEach(() => {
     freeShipping.threshold = {};
+    familyOverride.products = null;
   });
 
   it('a piece below the threshold keeps every locker rate', () => {
@@ -365,5 +377,33 @@ describe('free-shipping threshold in shippingDetails', () => {
     list?.itemListElement?.forEach(({ item }) => {
       expect(item.offers.shippingDetails?.every((d) => d.shippingRate.value === 0)).toBe(true);
     });
+  });
+
+  it("measures each collection piece by its own price, not the family's", async () => {
+    familyOverride.products = [
+      { ...largeVase, id: 'v-500', price: 500 },
+      { ...largeVase, id: 'v-499', price: 499 },
+    ];
+    freeShipping.threshold = { pln: 500 };
+    const graph = await collectionSchema({ slug: 'wazony-duze', locale: 'pl', t, tRaw, shipping: CODE_SHIPPING_RATES });
+    const items = (graph['@graph'] as unknown as Node[]).find((n) => n['@type'] === 'ItemList')!.itemListElement!;
+    const [atLine, below] = items.map(({ item }) => item.offers as Offer & { price: number });
+    expect(atLine.price).toBe(500);
+    expect(atLine.shippingDetails?.every((d) => d.shippingRate.value === 0)).toBe(true);
+    expect(below.price).toBe(499);
+    expectShippingPerCountry(below.shippingDetails, 'PLN');
+  });
+
+  it("uses a piece's EUR override, as the PDP and checkout do, for the offer and the threshold", () => {
+    freeShipping.threshold = { eur: 120 };
+    const overridden = { ...largeVase, priceEur: 120 };
+    const offer = offerOf(productSchema({ product: overridden, locale: 'de', t, tRaw: tRawNotes, shipping: CODE_SHIPPING_RATES }) as never);
+    expect(offer.price).toBe(120);
+    expect(offer.shippingDetails.every((d) => d.shippingRate.value === 0)).toBe(true);
+    // An override below the line keeps delivery charged even though another
+    // piece of the family might qualify.
+    const cheaper = offerOf(productSchema({ product: { ...largeVase, priceEur: 70 }, locale: 'de', t, tRaw: tRawNotes, shipping: CODE_SHIPPING_RATES }) as never);
+    expect(cheaper.price).toBe(70);
+    expectShippingPerCountry(cheaper.shippingDetails, 'EUR');
   });
 });

@@ -16,7 +16,7 @@ import { deliveryRatesFor } from './delivery-rates';
 import { checkoutCharge } from '@/lib/checkout-charge';
 import { cartShippingEstimate } from '@/lib/checkout-client';
 import { pdpDeliveryQuote } from '@/lib/pdp-delivery';
-import { PRICE_EUR, shippingOfCurrency } from '@/lib/pricing';
+import { PRICE_EUR, priceOfCurrency, shippingOfCurrency } from '@/lib/pricing';
 import type { Product } from '@/lib/types';
 
 const PUBLISHED: ShippingRatesBundle = {
@@ -107,7 +107,8 @@ describe('free-shipping threshold: checkout, cart, PDP and JSON-LD agree', () =>
   /** Delivery to `country` for a one-piece cart holding `product`, as each surface computes it. */
   const surfaces = (product: Product, locale: 'pl' | 'en', country: 'PL' | 'ES') => {
     const currency = locale === 'pl' ? 'pln' : 'eur';
-    const price = locale === 'pl' ? product.price : PRICE_EUR[product.category];
+    // The price every surface resolves for the piece, overrides included.
+    const price = priceOfCurrency(product, currency);
     const base = shippingOfCurrency(currency, 'paczkomat', deliveryRatesFor(PUBLISHED, country));
     const jsonLd = shippingOf(productSchema({ product, locale: locale as Locale, t, tRaw, shipping: PUBLISHED }) as never)
       .find((d) => d.shippingDestination.addressCountry === country)!.shippingRate.value;
@@ -142,6 +143,20 @@ describe('free-shipping threshold: checkout, cart, PDP and JSON-LD agree', () =>
     // At the threshold: all four waive it.
     const at = surfaces(largeVase, locale, country);
     expect(at).toEqual({ base: at.base, checkout: 0, cart: 0, pdp: 0, jsonLd: 0 });
+  });
+
+  it('per-piece prices (a PLN CMS price, an EUR override) decide the waiver on every surface alike', () => {
+    freeShipping.threshold = { pln: largeVase.price, eur: PRICE_EUR['wazony-duze'] };
+    for (const country of ['PL', 'ES'] as const) {
+      // Same family as the qualifying vase, priced below the line.
+      const cheaperPln = surfaces({ ...largeVase, price: largeVase.price - 1 }, 'pl', country);
+      expect(cheaperPln).toEqual({ base: cheaperPln.base, checkout: cheaperPln.base, cart: cheaperPln.base, pdp: cheaperPln.base, jsonLd: cheaperPln.base });
+      const cheaperEur = surfaces({ ...largeVase, priceEur: PRICE_EUR['wazony-duze'] - 18 }, 'en', country);
+      expect(cheaperEur).toEqual({ base: cheaperEur.base, checkout: cheaperEur.base, cart: cheaperEur.base, pdp: cheaperEur.base, jsonLd: cheaperEur.base });
+      // A mug whose EUR override reaches the line qualifies everywhere.
+      const pricierEur = surfaces({ ...mug, priceEur: PRICE_EUR['wazony-duze'] }, 'en', country);
+      expect(pricierEur).toEqual({ base: pricierEur.base, checkout: 0, cart: 0, pdp: 0, jsonLd: 0 });
+    }
   });
 });
 

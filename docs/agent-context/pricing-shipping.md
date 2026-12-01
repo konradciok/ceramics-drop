@@ -10,6 +10,6 @@ Multi-currency, defined in `src/lib/pricing.ts`. `PRICE_PLN`, `PRICE_EUR`, and `
 - checkout: `checkoutCharge()` (`src/lib/checkout-charge.ts`, used by `/api/checkout`). It also recomputes the promo's Stripe-minimum clamp against the waived fee.
 - cart: `cartShippingEstimate()` (`src/lib/checkout-client.ts`).
 - PDP: `pdpDeliveryQuote()`. Every row is 0 when the piece alone qualifies.
-- JSON-LD: `shippingDetailsFor()`. The rate is 0 per offer when that piece alone qualifies in the JSON-LD currency.
+- JSON-LD: `shippingDetailsFor()`. The rate is 0 per offer when that piece alone qualifies in the JSON-LD currency. The piece's price comes from `priceOfCurrency()`, the same price the PDP and checkout use, never the family table alone.
 
 `display-parity.test.ts` checks that all four flip at the same line. Stored orders carry the charged `orders.shipping`, so emails, admin, `/konto` and conversions need no threshold logic. Whether the threshold is on, and its values, is feature state: see `docs/STATUS.md`.

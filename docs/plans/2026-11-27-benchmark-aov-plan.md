@@ -361,6 +361,7 @@ production behaviour does not change until B6.
 - The checkout block lives in `src/lib/checkout-charge.ts` (`checkoutCharge()`), so the route and the parity test call the same code.
 - The cart rule is `cartShippingEstimate()` in `src/lib/checkout-client.ts`. The cart's delivery-option labels use it too, so a qualifying cart shows `cart.free` on the option as well as in the summary.
 - `pdpDeliveryQuote()` also returns `freeShipping: boolean`, for B6's "Free delivery" line.
+- JSON-LD measures each offer by the piece's own price from `priceOfCurrency()`: per-piece CMS prices and EUR overrides, the same figure the PDP shows and checkout charges. The collection page resolves it per piece. Before this, the offer `price` used the family's table price. It is corrected too, because a different price there could make JSON-LD and checkout disagree on free delivery.
 - Every surface reads the value through `freeShippingThreshold()`; tests mock that function.
 - Emails show only the total; admin, `/konto` and conversions read the stored `orders.shipping`. A stored 0 renders as "0,00 zł" there, as studio-pickup orders already do. No change was needed.
 
