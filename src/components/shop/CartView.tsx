@@ -67,6 +67,8 @@ import { GeowidgetPicker, preconnectGeowidget, type SelectedPoint } from './Geow
 import { LockerMapSheet } from './LockerMapSheet';
 import { SendcloudPointPicker, type SendcloudPickedPoint } from './SendcloudPointPicker';
 import { CartAddOns } from './CartAddOns';
+import { FreeShippingProgress } from './FreeShippingProgress';
+import { freeShippingProgress, freeShippingThreshold } from '@/lib/free-shipping';
 
 /**
  * Cart / checkout screen. InPost is the sole carrier: the buyer picks a
@@ -511,6 +513,21 @@ export function CartView({
       discount: promoDiscount,
     });
   const shipCost = shippingOf(ship);
+  // What the free-shipping threshold is measured on (D2: after the promo).
+  const freeShipNet = subtotal - promoDiscount;
+  // The cart can still change: not a locked private-sale bundle, not after
+  // the PaymentIntent (amount locked). Only then is "add X more" an offer.
+  const showFreeShip = !privateSale && !clientSecret;
+  // The add-on strip ranks by what is still missing. A piece just added from
+  // the strip has no resolved cart line for a moment (useCartLines
+  // 'refreshing'), so count its price at once: otherwise the ranking shifts a
+  // second time when the line lands and unmounts the card that just received
+  // focus (the same reason CartAddOns counts its family early).
+  const resolvedIds = new Set(lines.map((l) => l.id));
+  const pendingAddOnValue = addOnCandidates
+    .filter((p) => ids.includes(p.id) && !resolvedIds.has(p.id))
+    .reduce((sum, p) => sum + priceOfCurrency(p, currency), 0);
+  const addOnFreeShip = freeShippingProgress(freeShipNet + pendingAddOnValue, freeShippingThreshold(currency));
   const total = subtotal + shipCost - promoDiscount;
   const cardSplit = giftCard?.currency === chargeCurrency && total > 0
     ? splitGiftCardPayment(Math.round(total * 100), giftCard.available, STRIPE_MINIMUM_MINOR[chargeCurrency]) : null;
@@ -1395,6 +1412,7 @@ export function CartView({
             cartIds={ids}
             cartFamilies={cartFamilies}
             availableIds={availableIds}
+            remaining={addOnFreeShip && !addOnFreeShip.unlocked ? addOnFreeShip.remaining : undefined}
             impressionSent={addOnsImpressionSent}
             onImpression={() => setAddOnsImpressionSent(true)}
             onAddedLast={setPendingFocusId}
@@ -1434,6 +1452,7 @@ export function CartView({
             )}
             {/* One method on offer (today: lockers only) is a fact, not a
                 choice — no radio group around a single radio. */}
+            {showFreeShip && <FreeShippingProgress net={freeShipNet} currency={currency} placement="form" />}
             <div
               className="ship-opts"
               {...(SHIP_IDS.length > 1 ? { role: 'radiogroup', 'aria-label': t('cart.delivery') } : {})}
@@ -1907,6 +1926,8 @@ export function CartView({
           // gone and this is the only one.
           <p className={`sum-note${!clientSecret ? ' sum-note--in-form' : ''}`} data-testid="summary-per-parcel">{t('cart.perParcel')}</p>
         )}
+        {/* Phones only (CSS): the expanded summary bar says it too. */}
+        {showFreeShip && <FreeShippingProgress net={freeShipNet} currency={currency} placement="summary" />}
         {promo ? (
           <div className="sum-row promo-row" data-testid="promo-discount-row">
             <span className="k">

@@ -323,7 +323,9 @@
     "shipsFrom": "Parcels ship from Spain within 2 business days of payment.",
     "shipsFromDays": "Parcels ship from Spain within 2 business days of payment; delivery takes up to {days} business days.",
     "assurance": "If a piece arrives damaged, <damage>you get another from the drop or a full refund, shipping included</damage>. <returns>14 days to return</returns>.",
-    "reservedNote": "Someone is completing a purchase of this piece right now. If it doesn't go through, the piece returns to the shop — usually within fifteen minutes."
+    "reservedNote": "Someone is completing a purchase of this piece right now. If it doesn't go through, the piece returns to the shop — usually within fifteen minutes.",
+    "freeFrom": "Free delivery on orders from {amount}.",
+    "freeDelivery": "This piece ships free."
   },
   "cart": {
     "addons": {
@@ -391,7 +393,12 @@
     },
     "removed": "Removed: {name}.",
     "undo": "Undo",
-    "perParcel": "One fee for the whole parcel, however many pieces you order."
+    "perParcel": "One fee for the whole parcel, however many pieces you order.",
+    "freeShip": {
+      "remaining": "{amount} more for free delivery.",
+      "unlocked": "Your delivery is free.",
+      "label": "Progress towards free delivery"
+    }
   },
   "ship": {
     "paczkomatT": "InPost locker or pickup point",
@@ -617,11 +624,12 @@
     "toc4": "Pickup",
     "toc5": "Returns",
     "toc6": "Damage",
-    "updated": "Updated: November 2026",
+    "updated": "Updated: December 2026",
     "s1H": "Shipping",
     "s1P": "I ship from Spain <strong>to InPost lockers and pickup points</strong> in Spain, Poland, Portugal, France, Germany, Belgium, the Netherlands and Italy. Shipping costs the same regardless of how many pieces you order — if you buy several, they travel together in one parcel.",
     "s1Li1": "Spain (mainland and Balearic Islands) — {lockerEs}",
     "s1Li1c": "Poland, Portugal, France, Germany, Belgium, the Netherlands, Italy — {lockerEu}",
+    "s1LiFree": "Orders from {freeFrom} (value of the pieces after any discount) — free delivery",
     "s1Li1b": "InPost courier, all of Poland — {courier}",
     "s1Li2": "Pickup in Tenerife — free",
     "s1Li3": "Canary Islands and other countries — write to me and I’ll quote shipping individually",
@@ -653,7 +661,7 @@
     "toc5": "§5 Right of withdrawal",
     "toc6": "§6 Complaints",
     "toc7": "§7 Final provisions",
-    "updated": "Version: November 2026",
+    "updated": "Version: December 2026",
     "s1H": "§1 General provisions",
     "s1P1": "The Anna Ciok Studio online shop is run by Anna Ciok's studio, based at San Pedro Abajo 12, 38500 Guimar, Tenerife, Spain — Canary Islands. You can contact the seller at <link>ania@ciok.art</link>.",
     "s1P2": "The items for sale are hand-painted ceramic pieces. Each piece is the only copy — once sold it disappears from the offer and is not remade.",
@@ -662,7 +670,7 @@
     "s2Li1": "Because each piece is unique, any given piece can be sold only once",
     "s2Li2": "If for reasons beyond my control I cannot fulfil an order, I inform you immediately and refund the full amount",
     "s3H": "§3 Prices & payment",
-    "s3P": "Prices are given in Polish złoty (PLN) in the Polish version of the shop and in euro (EUR) in the other language versions, where pound sterling (GBP) can also be selected in the header. All prices are gross prices. Payment is made in the currency shown in the cart. The shipping cost is shown in the cart before you confirm the purchase and is added to the order total. Payment is handled by a secure external payment provider, Stripe.",
+    "s3P": "Prices are given in Polish złoty (PLN) in the Polish version of the shop and in euro (EUR) in the other language versions, where pound sterling (GBP) can also be selected in the header. All prices are gross prices. Payment is made in the currency shown in the cart. The shipping cost is shown in the cart before you confirm the purchase and is added to the order total. Shipping is free when the value of the ordered pieces after any discount is at least {freePln}, {freeEur} or {freeGbp}, depending on the order currency. Payment is handled by a secure external payment provider, Stripe.",
     "s4H": "§4 Fulfilment & shipping",
     "s4P": "Orders are fulfilled within 2 business days of the payment clearing. Delivery to an InPost locker or pickup point takes up to 4 business days in Spain and up to 7 business days in the other countries we ship to. Details of costs and timing are described on the <link>Shipping & returns</link> page.",
     "s5H": "§5 Right of withdrawal",

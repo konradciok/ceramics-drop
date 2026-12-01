@@ -9,12 +9,13 @@ import {
 } from './free-shipping';
 
 describe('FREE_SHIPPING_THRESHOLD', () => {
-  // B4 ships the engine dark: switching it on is B6, with the owner's values.
-  it('is unset in every currency', () => {
-    expect(FREE_SHIPPING_THRESHOLD).toEqual({ pln: null, eur: null, gbp: null });
-    expect(freeShippingThreshold('pln')).toBeNull();
-    expect(freeShippingThreshold('eur')).toBeNull();
-    expect(freeShippingThreshold('gbp')).toBeNull();
+  // Owner decision D1 (2026-12-01). The terms and /dostawa-i-zwroty quote
+  // these values: a change here is a copy change too.
+  it("holds the owner's values", () => {
+    expect(FREE_SHIPPING_THRESHOLD).toEqual({ pln: 500, eur: 120, gbp: 110 });
+    expect(freeShippingThreshold('pln')).toBe(500);
+    expect(freeShippingThreshold('eur')).toBe(120);
+    expect(freeShippingThreshold('gbp')).toBe(110);
   });
 });
 

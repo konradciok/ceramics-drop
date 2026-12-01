@@ -323,7 +323,9 @@
     "shipsFrom": "Los paquetes salen de España en un máximo de 2 días laborables desde el pago.",
     "shipsFromDays": "Los paquetes salen de España en un máximo de 2 días laborables desde el pago; la entrega tarda hasta {days} días laborables.",
     "assurance": "Si una pieza llega dañada, <damage>recibes otra del drop o el reembolso completo, envío incluido</damage>. <returns>14 días para devolverla</returns>.",
-    "reservedNote": "Alguien está completando ahora la compra de esta pieza. Si no se concreta, volverá a la tienda, normalmente en unos quince minutos."
+    "reservedNote": "Alguien está completando ahora la compra de esta pieza. Si no se concreta, volverá a la tienda, normalmente en unos quince minutos.",
+    "freeFrom": "Envío gratis en pedidos desde {amount}.",
+    "freeDelivery": "Esta pieza tiene envío gratis."
   },
   "cart": {
     "addons": {
@@ -391,7 +393,12 @@
     },
     "removed": "Eliminado: {name}.",
     "undo": "Deshacer",
-    "perParcel": "Un solo coste para todo el paquete, sin importar cuántas piezas pidas."
+    "perParcel": "Un solo coste para todo el paquete, sin importar cuántas piezas pidas.",
+    "freeShip": {
+      "remaining": "Te faltan {amount} para el envío gratis.",
+      "unlocked": "Tu envío es gratis.",
+      "label": "Progreso hacia el envío gratis"
+    }
   },
   "ship": {
     "paczkomatT": "Locker o punto InPost",
@@ -617,11 +624,12 @@
     "toc4": "Recogida",
     "toc5": "Devoluciones",
     "toc6": "Daños",
-    "updated": "Actualizado: noviembre 2026",
+    "updated": "Actualizado: diciembre 2026",
     "s1H": "Envío",
     "s1P": "Envío desde España <strong>a lockers y puntos InPost</strong> en España, Polonia, Portugal, Francia, Alemania, Bélgica, Países Bajos e Italia. El envío tiene el mismo coste sea cual sea el número de piezas que pidas — si compras varias, viajan juntas en un solo paquete.",
     "s1Li1": "España (península y Baleares) — {lockerEs}",
     "s1Li1c": "Polonia, Portugal, Francia, Alemania, Bélgica, Países Bajos, Italia — {lockerEu}",
+    "s1LiFree": "Pedidos desde {freeFrom} (valor de las piezas tras cualquier descuento) — envío gratis",
     "s1Li1b": "Mensajería InPost, toda Polonia — {courier}",
     "s1Li2": "Recogida en Tenerife — gratis",
     "s1Li3": "Islas Canarias y otros países — escríbeme y te calculo el envío de forma individual",
@@ -653,7 +661,7 @@
     "toc5": "§5 Derecho de desistimiento",
     "toc6": "§6 Reclamaciones",
     "toc7": "§7 Disposiciones finales",
-    "updated": "Versión: noviembre 2026",
+    "updated": "Versión: diciembre 2026",
     "s1H": "§1 Disposiciones generales",
     "s1P1": "La tienda online Anna Ciok Studio la gestiona el estudio de Anna Ciok, con sede en San Pedro Abajo 12, 38500 Guimar, Tenerife, España — Islas Canarias. Puedes contactar con la vendedora en <link>ania@ciok.art</link>.",
     "s1P2": "El objeto de venta son piezas de cerámica pintadas a mano. Cada pieza es el único ejemplar — una vez vendida desaparece de la oferta y no se reproduce.",
@@ -662,7 +670,7 @@
     "s2Li1": "Por el carácter único de las piezas, cada pieza solo puede venderse una vez",
     "s2Li2": "Si por causas imprevistas no puedo cumplir un pedido, te aviso de inmediato y devuelvo el importe completo",
     "s3H": "§3 Precios y pago",
-    "s3P": "Los precios se indican en złoty polaco (PLN) en la versión polaca de la tienda y en euros (EUR) en las demás versiones, en las que también se pueden elegir libras esterlinas (GBP) en la cabecera. Todos los precios son precios brutos. El pago se realiza en la moneda que aparece en el carrito. El coste de envío se muestra en el carrito antes de confirmar la compra y se suma al importe del pedido. El pago lo gestiona un proveedor externo seguro: Stripe.",
+    "s3P": "Los precios se indican en złoty polaco (PLN) en la versión polaca de la tienda y en euros (EUR) en las demás versiones, en las que también se pueden elegir libras esterlinas (GBP) en la cabecera. Todos los precios son precios brutos. El pago se realiza en la moneda que aparece en el carrito. El coste de envío se muestra en el carrito antes de confirmar la compra y se suma al importe del pedido. El envío es gratuito cuando el valor de las piezas pedidas, una vez aplicado cualquier descuento, es de al menos {freePln}, {freeEur} o {freeGbp}, según la moneda del pedido. El pago lo gestiona un proveedor externo seguro: Stripe.",
     "s4H": "§4 Cumplimiento y envío",
     "s4P": "El pedido se tramita en un máximo de 2 días laborables desde que se confirma el pago. La entrega en un locker o punto InPost tarda hasta 4 días laborables en España y hasta 7 días laborables en los demás países a los que se realizan envíos. Los detalles sobre costes y plazos se describen en la página <link>Envíos y devoluciones</link>.",
     "s5H": "§5 Derecho de desistimiento",

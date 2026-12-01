@@ -21,13 +21,17 @@ import type { Currency } from './currency';
 
 /**
  * Whole major units per currency; `null` = no threshold (delivery is always
- * charged). Every value is `null` until the owner switches the threshold on
- * (task B6) — with all three unset, no surface changes behaviour.
+ * charged). One value per currency for every destination zone (D3).
+ *
+ * Owner decision D1, 2026-12-01: 500 zł / 120 € / 110 £. The terms of sale
+ * (`terms.s3P`) and /dostawa-i-zwroty quote these values, so changing one is
+ * a copy change too — and setting one to `null` needs a terms edit first
+ * (src/i18n/messages.test.ts guards it).
  */
 export const FREE_SHIPPING_THRESHOLD: Readonly<Record<Currency, number | null>> = {
-  pln: null,
-  eur: null,
-  gbp: null,
+  pln: 500,
+  eur: 120,
+  gbp: 110,
 };
 
 /** The threshold for a currency, in whole major units, or `null` when unset. */

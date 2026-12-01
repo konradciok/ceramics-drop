@@ -6,6 +6,7 @@ import { richTags } from '@/components/ui/richTags';
 import { alternatesFor } from '@/lib/seo/urls';
 import type { Locale } from '@/i18n/routing';
 import { EMAIL } from '@/lib/email-addresses';
+import { termsFreeShippingValues } from '@/lib/shipping-copy';
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -82,7 +83,7 @@ export default async function Page({ params }: Props) {
           {/* ── #ceny ────────────────────────────────────────────── */}
           <section id="ceny">
             <h2>{t('terms.s3H')}</h2>
-            <p>{t('terms.s3P')}</p>
+            <p>{t('terms.s3P', termsFreeShippingValues())}</p>
           </section>
 
           {/* ── #realizacja ──────────────────────────────────────── */}

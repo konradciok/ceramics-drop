@@ -4,6 +4,7 @@ import { currencyFormatter } from '@/lib/format';
 import { priceOfCurrency, type ShippingZone } from '@/lib/pricing';
 import { checkoutCountries, resolveCheckoutCountry, DELIVERY_COUNTRY_COOKIE } from '@/lib/delivery/destinations';
 import { pdpDeliveryQuote, type PdpDeliveryRow } from '@/lib/pdp-delivery';
+import { freeShippingThreshold } from '@/lib/free-shipping';
 import type { ShippingRatesBundle } from '@/lib/shipping-rates/last-known-good';
 import type { Currency } from '@/lib/currency';
 import type { Product } from '@/lib/types';
@@ -39,6 +40,7 @@ export async function PdpDelivery({
     locale,
   });
   const quote = pdpDeliveryQuote({ item: priceOfCurrency(product, currency), currency, shipping, countries, visitor });
+  const freeFrom = freeShippingThreshold(currency);
 
   const regionNames = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames([locale], { type: 'region' }) : null;
   const zoneLabel: Record<ShippingZone, string> = { es: t('pdp.lockerEs'), eu: t('pdp.lockerEu') };
@@ -79,6 +81,13 @@ export async function PdpDelivery({
           <li key={r.key} data-testid={r.testId}><span>{r.label}</span><span>{r.price}</span></li>
         ))}
       </ul>
+      {freeFrom !== null && (
+        // B6: the threshold, measured on the whole parcel. A piece that
+        // reaches it alone already shows its rows at 0 (quote.freeShipping).
+        <p className="pdp-free-ship" data-testid="pdp-free-shipping">
+          {quote.freeShipping ? t('pdp.freeDelivery') : t('pdp.freeFrom', { amount: fmt(freeFrom) })}
+        </p>
+      )}
       <div className="pdp-delivery-est">
         <span className="k">{t(quote.exact ? 'pdp.totalWithDelivery' : 'pdp.estimatedFrom')}</span>
         <span className="v" data-testid="pdp-est-total">{fmt(quote.total)}</span>

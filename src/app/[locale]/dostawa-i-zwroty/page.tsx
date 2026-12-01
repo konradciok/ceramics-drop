@@ -7,7 +7,7 @@ import { alternatesFor } from '@/lib/seo/urls';
 import type { Locale } from '@/i18n/routing';
 import { EMAIL } from '@/lib/email-addresses';
 import { getShippingRatesForDisplay } from '@/lib/shipping-rates/get';
-import { shippingCopyValues } from '@/lib/shipping-copy';
+import { shippingCopyFreeFrom, shippingCopyValues } from '@/lib/shipping-copy';
 import { COURIER_ENABLED, STUDIO_PICKUP_ENABLED } from '@/lib/pricing';
 
 type Props = { params: Promise<{ locale: string }> };
@@ -36,6 +36,7 @@ export default async function Page({ params }: Props) {
   const [t, shippingRates] = await Promise.all([getTranslations({ locale }), getShippingRatesForDisplay()]);
   // {lockerEs} / {lockerEu} / {courier}: the published prices, never numbers typed into the copy.
   const shipPrices = shippingCopyValues(locale, shippingRates);
+  const freeFrom = shippingCopyFreeFrom(locale);
 
   const mailtoLink = (c: ReactNode) => (
     <a className="inline" href={`mailto:${EMAIL.contact}`}>{c}</a>
@@ -75,6 +76,7 @@ export default async function Page({ params }: Props) {
             <ul className="bullets">
               <li>{t('shipping.s1Li1', shipPrices)}</li>
               <li>{t('shipping.s1Li1c', shipPrices)}</li>
+              {freeFrom && <li data-testid="shipping-free-from">{t('shipping.s1LiFree', { freeFrom })}</li>}
               {COURIER_ENABLED && <li>{t('shipping.s1Li1b', shipPrices)}</li>}
               {STUDIO_PICKUP_ENABLED && <li>{t('shipping.s1Li2')}</li>}
               <li>{t('shipping.s1Li4')}</li>

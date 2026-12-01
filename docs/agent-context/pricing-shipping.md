@@ -12,4 +12,11 @@ Multi-currency, defined in `src/lib/pricing.ts`. `PRICE_PLN`, `PRICE_EUR`, and `
 - PDP: `pdpDeliveryQuote()`. Every row is 0 when the piece alone qualifies.
 - JSON-LD: `shippingDetailsFor()`. The rate is 0 per offer when that piece alone qualifies in the JSON-LD currency. The piece's price comes from `priceOfCurrency()`, the same price the PDP and checkout use, never the family table alone.
 
-`display-parity.test.ts` checks that all four flip at the same line. Stored orders carry the charged `orders.shipping`, so emails, admin, `/konto` and conversions need no threshold logic. Whether the threshold is on, and its values, is feature state: see `docs/STATUS.md`.
+`display-parity.test.ts` checks that all four flip at the same line. Stored orders carry the charged `orders.shipping`, so emails, admin, `/konto` and conversions need no threshold logic. Whether the threshold is on, and its values, is feature state: see `docs/STATUS.md`. The customer-facing parts are:
+- the cart's `FreeShippingProgress`: above the delivery options, and in the folded phone summary;
+- the cart add-ons strip, which receives `remaining` and puts the pieces that close the gap first;
+- the PDP line (`pdp.freeFrom` / `pdp.freeDelivery`);
+- `/dostawa-i-zwroty` (`shipping.s1LiFree`, filled by `shippingCopyFreeFrom()`);
+- the terms (`terms.s3P`, all three currencies, filled by `termsFreeShippingValues()`).
+
+No string types an amount: `src/i18n/messages.test.ts` guards the placeholders, and fails if a threshold is switched off while the terms still quote it.
