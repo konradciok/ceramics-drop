@@ -26,10 +26,10 @@ The app pushes these events:
 | Event | When | GA4 purpose | Meta mapping |
 | --- | --- | --- | --- |
 | `page_view` | initial render and route changes | page reporting | `PageView` |
-| `view_item_list` | collection gallery render | ecommerce list view | none |
+| `view_item_list` | collection gallery render; once per cart visit when the "same parcel" add-on strip first shows (list `cart_addons`) | ecommerce list view | none |
 | `select_item` | product tile opens lightbox | ecommerce product selection | none |
 | `view_item` | lightbox displays product | ecommerce product detail | `ViewContent` |
-| `add_to_cart` | product is actually added | ecommerce add to cart | `AddToCart` |
+| `add_to_cart` | product is actually added (from the cart add-on strip the item carries `item_list_id`/`item_list_name` = `cart_addons`) | ecommerce add to cart | `AddToCart` |
 | `remove_from_cart` | product is removed | ecommerce cart removal | none |
 | `view_cart` | cart page renders with items | ecommerce cart view | none |
 | `begin_checkout` | checkout button click | checkout start | `InitiateCheckout` |

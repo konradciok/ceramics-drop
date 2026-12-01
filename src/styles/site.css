@@ -1033,6 +1033,8 @@ body:has(.pdp-buybar.show) .footer { padding-bottom:120px; }
 .cart-head { margin-bottom:36px; }
 .cart-head h1 { font-family:var(--f-display); font-weight:300; font-size:clamp(38px,4.6vw,68px); line-height:.98; letter-spacing:-.02em; margin:10px 0 0; }
 .cart-head h1 em { font-style:italic; font-weight:400; color:var(--c-terracotta); }
+/* Focus fallback (tabIndex -1) after the last cart add-on; a heading, not a control. */
+.cart-head h1:focus { outline:none; }
 .cart-notice { color:var(--c-terracotta); font-size:14px; line-height:1.5; margin:16px 0 0; }
 .cart-list { display:flex; flex-direction:column; }
 .cart-row { display:grid; grid-template-columns:72px 1fr; gap:12px; padding:22px 0; border-top:1px solid var(--c-line-soft); align-items:center; }
@@ -1175,6 +1177,43 @@ body:has(.pdp-buybar.show) .footer { padding-bottom:120px; }
 }
 .cart-section-label::before { content:''; width:28px; height:1px; background:var(--c-terracotta); flex:none; }
 .cart-section .delivery-fields { margin-top:0; }
+/* ── "Same parcel" add-ons (CartAddOns) ─────────────────────────────────
+   Three cards in a row; on phones a horizontal snap scroller (as the
+   .shop-switch pills) so the strip never widens the page or pushes the pay
+   CTA down by three stacked cards. Photos keep their natural ratio. */
+.cart-addons .cart-section-label { margin-top:0; font-weight:400; line-height:inherit; }
+.cart-addons-lead { margin:-6px 0 18px; font-size:14px; line-height:1.5; opacity:.75; max-width:52ch; }
+.cart-addons-list {
+  list-style:none; margin:0; padding:0;
+  display:grid; grid-auto-flow:column; grid-auto-columns:82%; gap:14px;
+  overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory;
+  scroll-padding-inline:var(--gut); scrollbar-width:none; -webkit-overflow-scrolling:touch;
+}
+.cart-addons-list::-webkit-scrollbar { display:none; }
+@media (min-width:561px) {
+  .cart-addons-list { grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr)); overflow-x:visible; scroll-snap-type:none; }
+  .cart-addons-list.edge-fade-x { -webkit-mask-image:none; mask-image:none; }
+}
+/* Phones: a compact row card (thumb beside the text, as .cart-row) about
+   ~110px tall; from 561px a column card with a square photo box. */
+.cart-addon {
+  display:grid; grid-template-columns:72px minmax(0,1fr); column-gap:12px; row-gap:8px;
+  align-content:start; min-width:0; scroll-snap-align:start;
+}
+.cart-addon-thumb { grid-row:1 / span 2; display:block; aspect-ratio:4/5; background:var(--c-bone); border-radius:2px; overflow:hidden; position:relative; }
+.cart-addon-add { grid-column:2; }
+@media (min-width:561px) {
+  .cart-addon { display:flex; flex-direction:column; gap:10px; }
+  .cart-addon-thumb { aspect-ratio:1/1; }
+}
+.cart-addon-thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.cart-addon-body { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.cart-addon-name { font-family:var(--f-display); font-style:italic; font-size:18px; line-height:1.2; overflow-wrap:anywhere; }
+.cart-addon-name:hover { color:var(--c-terracotta); }
+.cart-addon-measure { font-family:var(--f-cond); font-size:11px; letter-spacing:.14em; text-transform:uppercase; opacity:.6; }
+.cart-addon-price { font-family:var(--f-display); font-size:17px; }
+.cart-addon-add { justify-content:center; align-self:start; min-height:44px; padding:11px 18px; }
+@media (min-width:561px) { .cart-addon-add { align-self:stretch; margin-top:auto; } }
 .cart-cta { padding-top:36px; border-top:1px solid var(--c-line-soft); margin-top:36px; }
 /* Focus lands here (tabIndex -1) after a pay-bar submit; it is a region, not a control. */
 .cart-cta:focus { outline:none; }

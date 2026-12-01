@@ -6,7 +6,7 @@ import { Elements } from '@stripe/react-stripe-js';
 import { getStripe, STRIPE_APPEARANCE } from '@/lib/stripe-client';
 import { useCart } from '@/store/cart';
 import { CATEGORIES, registryProductById, isCategoryHidden, productDisplayName } from '@/lib/products';
-import type { CategorySlug } from '@/lib/types';
+import type { CategorySlug, Product } from '@/lib/types';
 import type { CartLine } from '@/lib/cart-lines-server';
 import { useCartLines } from '@/lib/use-cart-lines';
 import { isGiftCardToken } from '@/lib/gift-cards';
@@ -65,6 +65,7 @@ import { splitGiftCardPayment, STRIPE_MINIMUM_MINOR } from '@/lib/gift-card-bala
 import { GeowidgetPicker, preconnectGeowidget, type SelectedPoint } from './GeowidgetPicker';
 import { LockerMapSheet } from './LockerMapSheet';
 import { SendcloudPointPicker, type SendcloudPickedPoint } from './SendcloudPointPicker';
+import { CartAddOns } from './CartAddOns';
 
 /**
  * Cart / checkout screen. InPost is the sole carrier: the buyer picks a
@@ -155,6 +156,7 @@ const stripePromise = getStripe();
 
 /** The delivery form's id — the pay button sits outside it (next to the total). */
 const DELIVERY_FORM_ID = 'delivery-form';
+const NO_ADDON_CANDIDATES: Product[] = [];
 
 // Stable id for one checkout attempt, sent to /api/checkout so a retried POST
 // (network retry, second tab sharing the same localStorage cart) re-enters
@@ -191,6 +193,7 @@ export function CartView({
   privateSaleToken: propSaleToken,
   destinations,
   defaultCountry,
+  addOnCandidates = NO_ADDON_CANDIDATES,
 }: {
   privateSaleToken?: string | null;
   /**
@@ -203,6 +206,8 @@ export function CartView({
   destinations: CheckoutDestinationOption[];
   /** The country preselected for this visitor (defaultCheckoutCountry). */
   defaultCountry: DestinationCountry;
+  /** "Same parcel" add-on candidates (cartAddOnCandidates), server-loaded. */
+  addOnCandidates?: Product[];
 }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
@@ -212,6 +217,9 @@ export function CartView({
   const add = useCart((s) => s.add);
   const replace = useCart((s) => s.replace);
   const { lines: allLines, status: linesStatus } = useCartLines(ids, locale);
+  // 'refreshing' still renders the previous lines, but anything that sends
+  // or charges the cart waits for the resolved set.
+  const linesSettled = linesStatus === 'ready';
 
   // Private-sale mode: driven solely by the `?sale=<TOKEN>` URL param (passed in from
   // the server component). The cart is a locked bundle of (already-`sold`) pieces:
@@ -557,6 +565,24 @@ export function CartView({
   const giftCardCurrency = summary.confirmed ? summary.currency : chargeCurrency;
   const cartKey = lines.map((l) => l.id).join('|');
 
+  // Add-ons: families already in the cart rank last.
+  const cartFamilies = new Set<CategorySlug>(lines.map((l) => l.product.category));
+  // After the last add-on card is added, the strip unmounts: focus the new
+  // cart line's link once it has resolved, else the cart heading.
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  // The strip's view_item_list goes once per visit, across its remounts.
+  const [addOnsImpressionSent, setAddOnsImpressionSent] = useState(false);
+  const cartHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (pendingFocusId === null || linesStatus === 'loading' || linesStatus === 'refreshing') return;
+    const link = document.querySelector<HTMLElement>(
+      `[data-testid="cart-line"][data-product-id="${CSS.escape(pendingFocusId)}"] .thumb`,
+    );
+    (link ?? cartHeading.current)?.focus();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot hand-off, cleared once applied
+    setPendingFocusId(null);
+  }, [pendingFocusId, linesStatus]);
+
   // The cart changing (add/remove) — or the applied promo code changing — means
   // this is a different purchase intent than whatever was persisted: the Stripe
   // idempotency key is amount-sensitive and the redemption claim is
@@ -615,7 +641,8 @@ export function CartView({
 
   async function applyPromo() {
     const raw = promoInput.trim();
-    if (!raw || promoBusy) return;
+    // The ids sent are the resolved lines: wait until a just-added piece has one.
+    if (!raw || promoBusy || !linesSettled) return;
     setPromoBusy(true);
     setPromoError(null);
     // Every apply-attempt outcome fires promo_apply — attempts are legitimately
@@ -954,7 +981,9 @@ export function CartView({
     // Guard against a double-click: a second in-flight /api/checkout would
     // 409 against this buyer's own fresh reservation and silently strip the
     // items from their cart.
-    if (lines.length === 0 || submitting || !deliveryReady) return;
+    // `linesSettled`: the POST sends the resolved lines, so a piece added a
+    // moment ago (still resolving) must not be left out of the order.
+    if (lines.length === 0 || submitting || !deliveryReady || !linesSettled) return;
     setSubmitting(true);
     setCheckoutError(null);
     forgetRememberedCheckout();
@@ -1302,7 +1331,7 @@ export function CartView({
       <div className="cart-main">
         <div className="cart-head">
           <div className="eyebrow">{t('cart.eyebrow')}</div>
-          <h1>
+          <h1 ref={cartHeading} tabIndex={-1}>
             {t('cart.label')} <em>—</em> {n} {t('cart.word', { count: n })}
           </h1>
         </div>
@@ -1346,6 +1375,22 @@ export function CartView({
             );
           })}
         </div>
+
+        {!privateSale && !clientSecret && !submitting && !editingDelivery && (
+          // "Same parcel" add-ons. Hidden whenever the cart must not change:
+          // a locked private-sale bundle, a created PaymentIntent (amount
+          // locked), a POST in flight, or the delivery edit step. CartAddOns
+          // itself also refuses gift-card carts and the per-order cap.
+          <CartAddOns
+            candidates={addOnCandidates}
+            cartIds={ids}
+            cartFamilies={cartFamilies}
+            availableIds={availableIds}
+            impressionSent={addOnsImpressionSent}
+            onImpression={() => setAddOnsImpressionSent(true)}
+            onAddedLast={setPendingFocusId}
+          />
+        )}
 
         {!clientSecret && (
           // One form for the delivery choice + details: Enter (the phone
@@ -1758,7 +1803,7 @@ export function CartView({
               form={DELIVERY_FORM_ID}
               // Enabled while the form is incomplete on purpose: a tap shows
               // what is missing (handleDeliverySubmit) instead of a dead button.
-              disabled={submitting}
+              disabled={submitting || !linesSettled}
             >
               {t(cardSplit?.cash === 0 ? 'giftBalance.placeOrder' : 'cart.checkout')} <Icon name="arrow" />
             </button>
@@ -1788,7 +1833,7 @@ export function CartView({
                   form={DELIVERY_FORM_ID}
                   className="go"
                   data-testid="checkout-button-paybar"
-                  disabled={submitting}
+                  disabled={submitting || !linesSettled}
                 >
                   {t(cardSplit?.cash === 0 ? 'giftBalance.placeOrder' : 'cart.checkout')} <Icon name="arrow" />
                 </button>
@@ -1899,7 +1944,7 @@ export function CartView({
                   type="button"
                   className="btn btn-ghost promo-apply"
                   data-testid="promo-apply"
-                  disabled={promoBusy || promoInput.trim() === ''}
+                  disabled={promoBusy || promoInput.trim() === '' || !linesSettled}
                   onClick={() => void applyPromo()}
                 >
                   {t('cart.promo.apply')}

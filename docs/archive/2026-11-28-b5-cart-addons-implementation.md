@@ -1,7 +1,12 @@
+> **Done (archived 2026-11-30).** Shipped in `feat(cart): add-ons for the same parcel`.
+> The code is the source of truth: `src/lib/cart-addons.ts`,
+> `src/components/shop/CartAddOns.tsx`, `e2e/cart-addons.spec.ts`. The
+> "As built" section at the end lists where the build departs from these steps.
+
 # B5 implementation plan — cart add-ons "same parcel, same delivery fee" (2026-11-28)
 
-**Status:** active · **Owner:** Konrad · **Parent:** task B5 in
-[`2026-11-27-benchmark-aov-plan.md`](2026-11-27-benchmark-aov-plan.md). That
+**Status:** done · **Owner:** Konrad · **Parent:** task B5 in
+[`2026-11-27-benchmark-aov-plan.md`](../plans/2026-11-27-benchmark-aov-plan.md). That
 file holds the goal and acceptance criteria; this one is the step-by-step
 build. One PR. Title: `feat(cart): add-ons for the same parcel`.
 
@@ -358,3 +363,51 @@ New keys under `cart.addons`, proposed wording:
   average order value for comparable windows before and after.
 - Keep the numbers in the private report, not in this repo (public).
 - Expect small absolute counts. Read them as direction, not proof.
+
+## As built (2026-11-30)
+
+Departures from the steps above, found while building:
+
+- **Per-order cap.** `MAX_CART` is not the binding limit: `validateCart`
+  refuses more than `MAX_CERAMIC_PIECES_PER_ORDER` (12) ceramics with
+  `too_many`. `cartAddOnsAllowed` hides the strip at the cap, next to the
+  gift-card rule.
+- **No page collapse on add.** `useCartLines` used to reset to `loading` on
+  every id change, and CartView swaps the whole page for a placeholder while
+  loading, so an add (or a remove) collapsed the page and lost the scroll
+  position. It now reports `refreshing` with the previous lines that are
+  still in the cart (`cartLinesStateOnIdsChange`), falling back to `loading`
+  only when nothing is left to show.
+- **Checkout waits for the resolved lines.** The checkout POST and the promo
+  apply send `lines.map((l) => l.id)`, not the store ids, so during
+  `refreshing` a just-added piece would be left out of the order. Both return
+  early unless the lines are `ready`, and the pay buttons and the promo apply
+  button are disabled for that moment.
+- **No manual memoisation.** The React Compiler lint rejects the planned
+  `useMemo` for `cartFamilies`. The pick is recomputed every render (a few
+  dozen candidates at most); the strip's effects key on the picked ids.
+- **Focus hand-off.** `CartAddOns` focuses the card now at the tapped
+  position itself and calls `onAddedLast(id)` only when no card is left;
+  CartView then focuses the new line's `.thumb`, or the cart heading.
+- **Phone layout.** A column card at 70 % width would be ~450 px tall, so on
+  phones each card is a compact row (72 px photo beside the text, as
+  `.cart-row`), about 110 px tall, in a sideways snap scroller; from 561 px,
+  three column cards with a square photo box.
+- **Candidate buckets use all three currencies.** Step 1 assumed distinct
+  PLN prices cover the other currencies, but in db mode a piece may carry its
+  own `priceEur`/`priceGbp`. `cartAddOnCandidates` buckets by the effective
+  PLN, EUR and GBP price together (no `priceOf` argument), so a piece cheaper
+  in the visitor's currency is never cut (PR review).
+- **Impression flag lives in CartView.** The strip unmounts while a checkout
+  POST is in flight and mounts again if it fails; its `view_item_list` flag
+  is CartView state (`impressionSent` / `onImpression`), so a visit sends it
+  once (PR review).
+- **Accessible names.** Each add button reads "Add: {name}"
+  (`cart.addons.addLabel`), so three buttons are not all just "Add".
+- **Component test.** The repo has no DOM test environment (Vitest runs
+  `node`), so the visibility rules are unit-tested through
+  `cartAddOnsAllowed` / `pickCartAddOns`, and the rendering, focus and
+  analytics through `e2e/cart-addons.spec.ts`.
+- **`analytics-funnel` spec.** On `/koszyk` the strip sends its own
+  `view_item_list` (`cart_addons`); the spec now identifies it in the
+  dataLayer and keeps the rest of the funnel sequence strict.

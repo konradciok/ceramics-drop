@@ -326,6 +326,12 @@
     "reservedNote": "Alguien está completando ahora la compra de esta pieza. Si no se concreta, volverá a la tienda, normalmente en unos quince minutos."
   },
   "cart": {
+    "addons": {
+      "title": "Añade al mismo paquete",
+      "lead": "El envío cuesta lo mismo: pagas una sola tarifa por todo el paquete.",
+      "add": "Añadir",
+      "addLabel": "Añadir: {name}"
+    },
     "emptyH": "Tu carrito está <em>vacío</em>",
     "emptyP": "Elige piezas del drop actual. Haz clic en una miniatura para añadirla a tu selección.",
     "seeMugs": "Ver tazas",

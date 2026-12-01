@@ -326,6 +326,12 @@
     "reservedNote": "Jemand schließt gerade den Kauf dieses Stücks ab. Kommt er nicht zustande, ist das Stück wieder im Shop — meist innerhalb von fünfzehn Minuten."
   },
   "cart": {
+    "addons": {
+      "title": "Ins selbe Paket legen",
+      "lead": "Der Versand kostet gleich viel — eine Gebühr gilt für das ganze Paket.",
+      "add": "Hinzufügen",
+      "addLabel": "Hinzufügen: {name}"
+    },
     "emptyH": "Dein Warenkorb ist <em>leer</em>",
     "emptyP": "Wähle Stücke aus dem aktuellen Drop. Klicke auf ein Vorschaubild, um es deiner Auswahl hinzuzufügen.",
     "seeMugs": "Tassen ansehen",

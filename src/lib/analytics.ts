@@ -84,6 +84,9 @@ type EventOptions = {
   eventId?: string;
   currency?: CurrencyCode;
   itemPrices?: number[];
+  /** GA4 item list the piece was added from (e.g. `cart_addons`); item-level. */
+  itemListId?: string;
+  itemListName?: string;
 };
 
 type CheckoutOptions = EventOptions & {
@@ -165,7 +168,11 @@ export function buildAddToCartEvent(
 ): DataLayerEvent {
   const eventId = options.eventId ?? createEventId('add_to_cart', product.id);
   const currency = options.currency ?? ANALYTICS_CURRENCY;
-  const item = toAnalyticsItem(product, { priceOverride: options.itemPrices?.[0] });
+  const item = toAnalyticsItem(product, {
+    priceOverride: options.itemPrices?.[0],
+    itemListId: options.itemListId,
+    itemListName: options.itemListName,
+  });
   return withMeta(
     {
       event: 'add_to_cart',
@@ -241,7 +248,11 @@ export function buildRemoveFromCartEvent(
 ): DataLayerEvent {
   const eventId = options.eventId ?? createEventId('remove_from_cart', product.id);
   const currency = options.currency ?? ANALYTICS_CURRENCY;
-  const item = toAnalyticsItem(product, { priceOverride: options.itemPrices?.[0] });
+  const item = toAnalyticsItem(product, {
+    priceOverride: options.itemPrices?.[0],
+    itemListId: options.itemListId,
+    itemListName: options.itemListName,
+  });
   return {
     event: 'remove_from_cart',
     event_id: eventId,
