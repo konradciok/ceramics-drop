@@ -81,9 +81,10 @@ export async function PdpDelivery({
           <li key={r.key} data-testid={r.testId}><span>{r.label}</span><span>{r.price}</span></li>
         ))}
       </ul>
-      {freeFrom !== null && (
+      {freeFrom !== null && (quote.freeShipping || quote.rows.some((r) => r.price > 0)) && (
         // B6: the threshold, measured on the whole parcel. A piece that
         // reaches it alone already shows its rows at 0 (quote.freeShipping).
+        // When every published rate is 0 anyway there is nothing to unlock.
         <p className="pdp-free-ship" data-testid="pdp-free-shipping">
           {quote.freeShipping ? t('pdp.freeDelivery') : t('pdp.freeFrom', { amount: fmt(freeFrom) })}
         </p>

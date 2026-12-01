@@ -330,7 +330,7 @@
   "cart": {
     "addons": {
       "title": "Añade al mismo paquete",
-      "lead": "El envío cuesta lo mismo: pagas una sola tarifa por todo el paquete.",
+      "lead": "Una sola tarifa cubre todo el paquete: añadir una pieza nunca la aumenta.",
       "add": "Añadir",
       "addLabel": "Añadir: {name}"
     },
@@ -626,7 +626,7 @@
     "toc6": "Daños",
     "updated": "Actualizado: diciembre 2026",
     "s1H": "Envío",
-    "s1P": "Envío desde España <strong>a lockers y puntos InPost</strong> en España, Polonia, Portugal, Francia, Alemania, Bélgica, Países Bajos e Italia. El envío tiene el mismo coste sea cual sea el número de piezas que pidas — si compras varias, viajan juntas en un solo paquete.",
+    "s1P": "Envío desde España <strong>a lockers y puntos InPost</strong> en España, Polonia, Portugal, Francia, Alemania, Bélgica, Países Bajos e Italia. Pagas una sola tarifa por todo el paquete, y añadir otra pieza nunca la aumenta — si compras varias, viajan juntas en un solo paquete.",
     "s1Li1": "España (península y Baleares) — {lockerEs}",
     "s1Li1c": "Polonia, Portugal, Francia, Alemania, Bélgica, Países Bajos, Italia — {lockerEu}",
     "s1LiFree": "Pedidos desde {freeFrom} (valor de las piezas tras cualquier descuento) — envío gratis",

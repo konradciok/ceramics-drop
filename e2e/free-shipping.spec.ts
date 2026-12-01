@@ -76,6 +76,24 @@ test.describe('free-shipping threshold @ci', () => {
     );
   });
 
+  test('a percent code: the prompt asks for enough that the discounted top-up still qualifies', async ({ page }) => {
+    await openCart(page, '/koszyk');
+    // k01 = 95 zł; −10% previews 9.50 zł off. The net gap is 414.50 zł, but a
+    // top-up is discounted too: 500 / 0.9 − 95 = 460.56 → ask for 461 zł.
+    await page.route('**/api/promo/validate', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, code: 'TEN', discount: 950, rule: { kind: 'percent', percent: 10 } }),
+      }),
+    );
+    await page.locator(sel.promoToggle).click();
+    await page.locator(sel.promoInput).fill('ten');
+    await page.locator(sel.promoApply).click();
+    await expect(page.locator(sel.promoDiscountRow)).toBeVisible();
+    await expect(page.getByTestId('free-ship-form')).toContainText('461 zł');
+  });
+
   test('EUR: the missing amount is in euro against 120 €', async ({ page }) => {
     await openCart(page, '/en/koszyk');
     await expectProgress(page, THRESHOLD.eur, /€/);

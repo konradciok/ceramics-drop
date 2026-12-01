@@ -3,6 +3,7 @@ import {
   FREE_SHIPPING_THRESHOLD,
   freeShippingProgress,
   freeShippingThreshold,
+  merchandiseToFreeShipping,
   qualifiesForFreeShipping,
   shippingAfterThreshold,
   thresholdToMinor,
@@ -65,5 +66,44 @@ describe('freeShippingProgress', () => {
 
   it('treats a negative net amount as an empty cart', () => {
     expect(freeShippingProgress(-5, 500)).toEqual({ remaining: 500, ratio: 0, unlocked: false });
+  });
+});
+
+describe('merchandiseToFreeShipping', () => {
+  const T = 500;
+
+  it('is null without a threshold, 0 once reached', () => {
+    expect(merchandiseToFreeShipping({ subtotal: 100, discount: 0, threshold: null })).toBeNull();
+    expect(merchandiseToFreeShipping({ subtotal: 500, discount: 0, threshold: T })).toBe(0);
+  });
+
+  it('is the net gap without a promo', () => {
+    expect(merchandiseToFreeShipping({ subtotal: 188, discount: 0, threshold: T })).toBe(312);
+  });
+
+  it('a percent code discounts the top-up too: 188 zł at −10% needs ≥ 367.78 zł more, not 331', () => {
+    const gap = merchandiseToFreeShipping({ subtotal: 188, discount: 18.8, threshold: T, promo: { kind: 'percent', percent: 10 } })!;
+    expect(gap).toBeCloseTo(500 / 0.9 - 188, 6);
+    // A 345 zł bowl falls short after the discount; a 379 zł vase qualifies.
+    expect((188 + 345) * 0.9).toBeLessThan(T);
+    expect((188 + 379) * 0.9).toBeGreaterThanOrEqual(T);
+    expect(345).toBeLessThan(gap);
+    expect(379).toBeGreaterThanOrEqual(gap);
+  });
+
+  it('a stale discount (piece just added, preview not refreshed) is covered by the rule', () => {
+    // 188 + 95 just added; the preview still says 18.80 off.
+    const gap = merchandiseToFreeShipping({ subtotal: 283, discount: 18.8, threshold: T, promo: { kind: 'percent', percent: 10 } })!;
+    expect(gap).toBeCloseTo(500 / 0.9 - 283, 6);
+  });
+
+  it('a fixed code stays put: the gap is the net gap, or more while the code exceeds the cart', () => {
+    expect(merchandiseToFreeShipping({ subtotal: 300, discount: 50, threshold: T, promo: { kind: 'fixed', amount: 50 } })).toBe(250);
+    // A 200 zł code on a 95 zł cart only took 95 zł so far; the rest comes off the top-up.
+    expect(merchandiseToFreeShipping({ subtotal: 95, discount: 95, threshold: T, promo: { kind: 'fixed', amount: 200 } })).toBe(605);
+  });
+
+  it('a 100% code can never reach it', () => {
+    expect(merchandiseToFreeShipping({ subtotal: 95, discount: 95, threshold: T, promo: { kind: 'percent', percent: 100 } })).toBeNull();
   });
 });

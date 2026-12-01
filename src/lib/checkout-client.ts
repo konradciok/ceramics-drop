@@ -1,5 +1,5 @@
 import { SELLABLE_CURRENCIES, type Currency } from './currency';
-import { freeShippingThreshold, shippingAfterThreshold } from './free-shipping';
+import { freeShippingThreshold, shippingAfterThreshold, type PromoRule } from './free-shipping';
 
 /**
  * The amounts POST /api/checkout actually priced the order from — minor units,
@@ -120,6 +120,23 @@ export function cartShippingEstimate({
   discount: number;
 }): number {
   return shippingAfterThreshold(base, subtotal - discount, freeShippingThreshold(currency));
+}
+
+/**
+ * The `rule` of a /api/promo/validate preview, converted to the cart's MAJOR
+ * units. Anything malformed or missing parses to `undefined`: the cart then
+ * falls back to the net gap for its free-delivery prompt.
+ */
+export function parsePromoRule(raw: unknown): PromoRule | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as { kind?: unknown; percent?: unknown; amount?: unknown };
+  if (r.kind === 'percent' && typeof r.percent === 'number' && Number.isFinite(r.percent) && r.percent >= 0) {
+    return { kind: 'percent', percent: r.percent };
+  }
+  if (r.kind === 'fixed' && typeof r.amount === 'number' && Number.isFinite(r.amount) && r.amount >= 0) {
+    return { kind: 'fixed', amount: r.amount / 100 };
+  }
+  return undefined;
 }
 
 /** Cart-summary figures in MAJOR units, plus which side they came from. */

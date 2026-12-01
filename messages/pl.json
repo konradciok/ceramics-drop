@@ -330,7 +330,7 @@
   "cart": {
     "addons": {
       "title": "Dobierz do tej samej paczki",
-      "lead": "Dostawa kosztuje tyle samo — płacisz jedną opłatę za całą paczkę.",
+      "lead": "Jedna opłata za całą paczkę — dorzucenie pracy nigdy jej nie podnosi.",
       "add": "Dodaj",
       "addLabel": "Dodaj: {name}"
     },
@@ -626,7 +626,7 @@
     "toc6": "Uszkodzenia",
     "updated": "Aktualizacja: grudzień 2026",
     "s1H": "Wysyłka",
-    "s1P": "Prace wysyłam z Hiszpanii <strong>do paczkomatów i punktów InPost</strong> w Hiszpanii, Polsce, Portugalii, Francji, Niemczech, Belgii, Holandii i we Włoszech. Koszt nie zależy od liczby zamówionych prac — jeśli wybierzesz kilka, spakuję je razem.",
+    "s1P": "Prace wysyłam z Hiszpanii <strong>do paczkomatów i punktów InPost</strong> w Hiszpanii, Polsce, Portugalii, Francji, Niemczech, Belgii, Holandii i we Włoszech. Płacisz jedną opłatę za całą paczkę, a dorzucenie kolejnej pracy nigdy jej nie podnosi — jeśli wybierzesz kilka, spakuję je razem.",
     "s1Li1": "Hiszpania (część kontynentalna i Baleary) — {lockerEs}",
     "s1Li1c": "Polska, Portugalia, Francja, Niemcy, Belgia, Holandia, Włochy — {lockerEu}",
     "s1LiFree": "Zamówienia od {freeFrom} (wartość prac po odjęciu rabatu) — dostawa gratis",

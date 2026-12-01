@@ -330,7 +330,7 @@
   "cart": {
     "addons": {
       "title": "Add to the same parcel",
-      "lead": "Delivery costs the same — one fee covers the whole parcel.",
+      "lead": "One fee covers the whole parcel — adding a piece never raises it.",
       "add": "Add",
       "addLabel": "Add: {name}"
     },
@@ -626,7 +626,7 @@
     "toc6": "Damage",
     "updated": "Updated: December 2026",
     "s1H": "Shipping",
-    "s1P": "I ship from Spain <strong>to InPost lockers and pickup points</strong> in Spain, Poland, Portugal, France, Germany, Belgium, the Netherlands and Italy. Shipping costs the same regardless of how many pieces you order — if you buy several, they travel together in one parcel.",
+    "s1P": "I ship from Spain <strong>to InPost lockers and pickup points</strong> in Spain, Poland, Portugal, France, Germany, Belgium, the Netherlands and Italy. You pay one fee for the whole parcel, and adding another piece never raises it — if you buy several, they travel together in one parcel.",
     "s1Li1": "Spain (mainland and Balearic Islands) — {lockerEs}",
     "s1Li1c": "Poland, Portugal, France, Germany, Belgium, the Netherlands, Italy — {lockerEu}",
     "s1LiFree": "Orders from {freeFrom} (value of the pieces after any discount) — free delivery",

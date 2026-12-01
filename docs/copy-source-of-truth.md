@@ -168,7 +168,7 @@ Warunki nadal otwarte: akceptacja nowego PL, potwierdzenie terytoriów dostawy (
 
 ## 13. Termin realizacji i dostawy — decyzja właściciela (1 października 2026; zmiany 24 i 25 listopada 2026)
 
-**Aktualizacja 1 grudnia 2026 — darmowa dostawa od progu (B6, czeka na akceptację właściciela).** Decyzje D1–D3: **500 zł / 120 € / 110 £**, liczone od wartości prac po odjęciu rabatu, jeden próg na walutę dla wszystkich krajów. Kwoty nie są wpisane w tekst. Każdy tekst bierze je z `FREE_SHIPPING_THRESHOLD` przez placeholder.
+**Aktualizacja 1 grudnia 2026 — darmowa dostawa od progu (B6). Teksty z tabeli i zdanie w regulaminie zatwierdzone przez właściciela 1 grudnia 2026. Poprawki `shipping.s1P` i `cart.addons.lead` z recenzji czekają na akceptację.** Decyzje D1–D3: **500 zł / 120 € / 110 £**, liczone od wartości prac po odjęciu rabatu, jeden próg na walutę dla wszystkich krajów. Kwoty nie są wpisane w tekst. Każdy tekst bierze je z `FREE_SHIPPING_THRESHOLD` przez placeholder.
 
 | Klucz | PL | EN | ES | DE |
 |---|---|---|---|---|
@@ -177,6 +177,11 @@ Warunki nadal otwarte: akceptacja nowego PL, potwierdzenie terytoriów dostawy (
 | `pdp.freeFrom` | Darmowa dostawa przy zamówieniu od {amount}. | Free delivery on orders from {amount}. | Envío gratis en pedidos desde {amount}. | Kostenloser Versand ab {amount} Bestellwert. |
 | `pdp.freeDelivery` | Ta praca ma darmową dostawę. | This piece ships free. | Esta pieza tiene envío gratis. | Dieses Stück wird kostenlos versendet. |
 | `shipping.s1LiFree` | Zamówienia od {freeFrom} (wartość prac po odjęciu rabatu) — dostawa gratis | Orders from {freeFrom} (value of the pieces after any discount) — free delivery | Pedidos desde {freeFrom} (valor de las piezas tras cualquier descuento) — envío gratis | Bestellungen ab {freeFrom} (Warenwert nach Abzug eines Rabatts) — kostenloser Versand |
+
+Zdania o stałej opłacie za paczkę przestają obiecywać „ten sam koszt”, bo od progu dostawa spada do zera. Mówią teraz, że dorzucenie pracy nigdy nie podnosi opłaty:
+- `shipping.s1P` (PL): „Płacisz jedną opłatę za całą paczkę, a dorzucenie kolejnej pracy nigdy jej nie podnosi — jeśli wybierzesz kilka, spakuję je razem.”
+- `cart.addons.lead` (PL): „Jedna opłata za całą paczkę — dorzucenie pracy nigdy jej nie podnosi.”
+EN/ES/DE są w `messages/`.
 
 Regulamin (`terms.s3P`) dostaje po zdaniu o koszcie wysyłki zdanie: „Wysyłka jest bezpłatna, gdy wartość zamówionych prac po odjęciu rabatu wynosi co najmniej {freePln}, {freeEur} albo {freeGbp}, w zależności od waluty zamówienia.” (EN/ES/DE w `messages/`). Data wersji regulaminu i strony Dostawa i zwroty zmienia się na grudzień 2026. Pasek ogłoszeń (`announce`) się nie zmienia, bo dzieli tekst z dropem. Wzmianka o progu w pasku ogłoszeń wymaga osobnej decyzji właściciela.
 

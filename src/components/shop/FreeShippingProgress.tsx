@@ -10,7 +10,11 @@ import type { Currency } from '@/lib/currency';
  *
  * `net` is what the threshold is measured on: the cart's merchandise minus the
  * promo discount, in the display currency — the same figure checkout uses
- * (src/lib/checkout-charge.ts). Renders nothing without a threshold.
+ * (src/lib/checkout-charge.ts), so "unlocked" here matches the summary.
+ * `toAdd` is the merchandise still to add with the promo applied to it too
+ * (merchandiseToFreeShipping); the prompt quotes it. Renders nothing without
+ * a threshold. The caller decides whether the prompt applies at all (cart can
+ * change, the chosen method has a non-zero rate).
  *
  * Not unlocked: one line with the amount still missing, plus a progress bar
  * (`role="progressbar"`; the line carries the number, so colour is never the
@@ -18,10 +22,12 @@ import type { Currency } from '@/lib/currency';
  */
 export function FreeShippingProgress({
   net,
+  toAdd,
   currency,
   placement,
 }: {
   net: number;
+  toAdd: number | null;
   currency: Currency;
   /** `form`: above the delivery options. `summary`: in the folded phone summary (hidden on desktop). */
   placement: 'form' | 'summary';
@@ -42,8 +48,8 @@ export function FreeShippingProgress({
   }
 
   // A percent promo can leave a fraction; round the ask up so adding exactly
-  // that amount always gets there.
-  const remaining = fmt(Math.ceil(progress.remaining - 1e-9));
+  // that amount always gets there. Never below the net gap.
+  const remaining = fmt(Math.ceil(Math.max(progress.remaining, toAdd ?? 0) - 1e-9));
   return (
     <div className={`free-ship free-ship--${placement}`} data-testid={testId} data-unlocked="false">
       <p className="free-ship-line">{t('cart.freeShip.remaining', { amount: remaining })}</p>

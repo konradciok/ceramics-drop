@@ -83,5 +83,14 @@ export async function POST(req: Request) {
   // the CONSERVATIVE input (a previewed discount can only be ≤ what checkout,
   // which knows real shipping, will grant). Checkout stays the authority.
   const discount = computePromoDiscountMinor(eligibility.promo, subtotalMinor, 0, currency);
-  return NextResponse.json({ ok: true, code, discount });
+  // How the code scales with the cart (minor units for a fixed amount), so the
+  // cart can tell how much more merchandise reaches the free-shipping
+  // threshold once the code also discounts the added piece. The buyer already
+  // holds the code; this reveals nothing beyond what applying it shows.
+  const applied = eligibility.promo;
+  const rule =
+    applied.kind === 'percent'
+      ? { kind: 'percent' as const, percent: applied.percent ?? 0 }
+      : { kind: 'fixed' as const, amount: applied[`amount_${currency}`] ?? 0 };
+  return NextResponse.json({ ok: true, code, discount, rule });
 }

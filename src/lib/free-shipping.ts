@@ -76,3 +76,42 @@ export function freeShippingProgress(netMerchandise: number, threshold: number |
     unlocked,
   };
 }
+
+/**
+ * How an applied promo scales with the cart, in the cart's MAJOR units — what
+ * the cart needs to price the next piece. A percent code also discounts any
+ * piece added to reach the threshold; a fixed code does not grow.
+ */
+export type PromoRule = { kind: 'percent'; percent: number } | { kind: 'fixed'; amount: number };
+
+/**
+ * Merchandise (gross, before the promo) still to add before the order reaches
+ * the threshold: the cart's free-delivery prompt and the add-on ranking both
+ * use it. `subtotal` and `discount` describe the cart now (`discount` may lag a
+ * just-added piece; the promo rule covers that). Without a rule it is the net
+ * gap. With one it is the larger of the net gap and the gross amount that
+ * still lands at the threshold after the promo takes its share, so a top-up it
+ * recommends really qualifies at checkout. Returns 0 once reached, `null` with
+ * no threshold or when no top-up can ever reach it (a 100 % code).
+ */
+export function merchandiseToFreeShipping({
+  subtotal,
+  discount,
+  threshold,
+  promo,
+}: {
+  subtotal: number;
+  discount: number;
+  threshold: number | null;
+  promo?: PromoRule | null;
+}): number | null {
+  if (threshold === null) return null;
+  let gap = threshold - (subtotal - discount);
+  if (promo?.kind === 'percent') {
+    if (promo.percent >= 100) return null;
+    gap = Math.max(gap, threshold / (1 - promo.percent / 100) - subtotal);
+  } else if (promo?.kind === 'fixed') {
+    gap = Math.max(gap, threshold + promo.amount - subtotal);
+  }
+  return Math.max(0, gap);
+}
