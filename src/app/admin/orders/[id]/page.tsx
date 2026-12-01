@@ -10,6 +10,7 @@ import { PackingPanel } from '../../packing-ui';
 import { formatDateTime, StatusPill, deliveryLabel, shortId, PhoneLink } from '../../ui';
 import { OrderActions } from './OrderActions';
 import { formatShippingAddress } from '@/lib/shipping-address';
+import { isDigitalGiftCardOrder } from '@/lib/admin/order-sheet';
 
 export const dynamic = 'force-dynamic';
 
@@ -185,11 +186,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           {/* Actions */}
           <div className="adm-panel">
             <h3>Akcje</h3>
-            <div className="adm-actions adm-actions--top">
-              <Link className="adm-btn" href={`/admin/orders/${order.id}/print?auto=1`} target="_blank">
-                PDF do druku
-              </Link>
-            </div>
+            {/* Gift cards go out by e-mail — nothing to pack, so no packing sheet. */}
+            {!isDigitalGiftCardOrder(order) ? (
+              <div className="adm-actions adm-actions--top">
+                <Link className="adm-btn" href={`/admin/orders/${order.id}/print?auto=1`} target="_blank">
+                  PDF do druku
+                </Link>
+              </div>
+            ) : null}
             <OrderActions
               orderId={order.id}
               status={order.status}

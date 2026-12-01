@@ -9,11 +9,37 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getOrder } from '@/lib/admin/data';
-import { buildOrderSheet } from '@/lib/admin/order-sheet';
+import { buildOrderSheet, ceramicLineIds } from '@/lib/admin/order-sheet';
+import { srcSet } from '@/lib/images';
+import { resolveKnownProducts } from '@/lib/products';
+import type { Product } from '@/lib/types';
 import { formatDateTime, deliveryLabel, shortId } from '../../../ui';
 import { PrintSheetButton } from './PrintSheetButton';
 
 export const dynamic = 'force-dynamic';
+
+/** Responsive variants like the storefront tiles; a path without an extension gets none. */
+function photoSrcSet(image: string): string | undefined {
+  try {
+    return srcSet(image);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The order's ceramics from the published catalogue (DB-aware, sold pieces
+ * included). A catalogue outage must not block printing — the sheet then
+ * falls back to the code registry.
+ */
+async function loadCatalog(ids: string[]): Promise<Map<string, Product> | undefined> {
+  if (ids.length === 0) return undefined;
+  try {
+    return new Map((await resolveKnownProducts(ids)).map((p) => [p.id, p]));
+  } catch {
+    return undefined;
+  }
+}
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -31,7 +57,7 @@ export default async function OrderPrintPage({ params, searchParams }: Props) {
   const order = await getOrder(id);
   if (!order) notFound();
 
-  const sheet = buildOrderSheet(order);
+  const sheet = buildOrderSheet(order, await loadCatalog(ceramicLineIds(order)));
   const isPickup = sheet.deliveryMethod === 'odbior';
   // Denser photo grid for bigger orders, so the sheet stays one page up to ~24 pieces.
   const n = sheet.items.length;
@@ -57,8 +83,12 @@ export default async function OrderPrintPage({ params, searchParams }: Props) {
           <ul className={`adm-sheet-items${density}`}>
             {sheet.items.map((it, i) => (
               <li key={`${it.id}-${i}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {it.image ? <img src={it.image} alt="" /> : <div className="adm-sheet-noimg" />}
+                {it.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={it.image} srcSet={photoSrcSet(it.image)} sizes="180px" alt="" />
+                ) : (
+                  <div className="adm-sheet-noimg" />
+                )}
                 <div className="adm-sheet-item-label">{it.label}</div>
                 <div className="adm-sheet-item-id">{it.id}</div>
               </li>
@@ -80,7 +110,7 @@ export default async function OrderPrintPage({ params, searchParams }: Props) {
               </>
             ) : null}
             <dt>Dostawa</dt>
-            <dd>{deliveryLabel(sheet.deliveryMethod)}</dd>
+            <dd>{sheet.digital ? 'E-mail — karta podarunkowa' : deliveryLabel(sheet.deliveryMethod)}</dd>
             {sheet.pointCode ? (
               <>
                 <dt>Paczkomat</dt>
@@ -90,7 +120,7 @@ export default async function OrderPrintPage({ params, searchParams }: Props) {
                 </dd>
               </>
             ) : null}
-            {!isPickup ? (
+            {!isPickup && !sheet.digital ? (
               <>
                 <dt>Gabaryt</dt>
                 <dd>
