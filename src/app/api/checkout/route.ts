@@ -22,9 +22,9 @@ import {
   normalizePromoCode,
   fetchPromoByCode,
   checkPromoEligibility,
-  computePromoDiscountMinor,
   type PromoCode,
 } from '@/lib/promo';
+import { checkoutCharge } from '@/lib/checkout-charge';
 import { getShippingRatesForCheckout } from '@/lib/shipping-rates/get';
 import { deliveryRatesFor } from '@/lib/shipping-rates/delivery-rates';
 import { validateGiftCardContact } from '@/lib/gift-cards';
@@ -224,7 +224,7 @@ export async function POST(req: Request) {
   // last-known-good.ts), so a Supabase hiccup degrades the rate rather than
   // blocking the purchase.
   const shippingRates = await getShippingRatesForCheckout();
-  let shipMinor: number;
+  let baseShipMinor: number;
   if (hasGiftCards) {
     // Gift cards have no physical delivery at all — the buyer always receives
     // the code themselves. `method` is the 'odbior' sentinel here (see the
@@ -235,20 +235,25 @@ export async function POST(req: Request) {
     // studio-pickup price would otherwise silently start charging gift-card
     // orders shipping. Zero here is a property of the fulfilment type, not a
     // value read from any price list.
-    shipMinor = 0;
+    baseShipMinor = 0;
   } else {
     // Domestic (InPost), including a genuine 'odbior' studio pickup. The three
     // per-currency price lists are independently maintained, exactly as the
     // SHIPPING_PLN/EUR/GBP constants always were — never FX-derived.
     // Locker price by the destination's zone (lockers resource).
-    shipMinor = toMinor(
+    baseShipMinor = toMinor(
       shippingOfCurrency(chargeCurrency, method, deliveryRatesFor(shippingRates, destination?.country ?? PRIMARY_DESTINATION_COUNTRY)),
     );
   }
-  const discountMinor = promo
-    ? computePromoDiscountMinor(promo, subtotalMinor, shipMinor, chargeCurrency)
-    : 0;
-  const amount = subtotalMinor - discountMinor + shipMinor;
+  // The free-shipping threshold (measured after the promo discount) and the
+  // discount's shipping-aware Stripe-minimum clamp, in the one order that
+  // keeps them consistent — see src/lib/checkout-charge.ts. Private-sale and
+  // gift-card-balance checkouts are priced by this same block.
+  const {
+    shipping: shipMinor,
+    discount: discountMinor,
+    total: amount,
+  } = checkoutCharge({ currency: chargeCurrency, subtotalMinor, baseShippingMinor: baseShipMinor, promo });
 
   // The figures the charge is actually built from, handed back on every
   // success response so the cart can stop showing its own estimate the moment

@@ -42,10 +42,13 @@ export async function PdpDelivery({
 
   const regionNames = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames([locale], { type: 'region' }) : null;
   const zoneLabel: Record<ShippingZone, string> = { es: t('pdp.lockerEs'), eu: t('pdp.lockerEu') };
+  // A row is 0 when the operator publishes a free method or when this piece
+  // alone reaches the free-shipping threshold (quote.freeShipping).
+  const price = (value: number) => (value > 0 ? fmt(value) : t('cart.free'));
   const row = (r: PdpDeliveryRow): { key: string; testId?: string; label: string; price: string } => {
     switch (r.kind) {
       case 'pickup':
-        return { key: 'pickup', label: t('ship.pickupT'), price: r.price > 0 ? fmt(r.price) : t('cart.free') };
+        return { key: 'pickup', label: t('ship.pickupT'), price: price(r.price) };
       case 'locker-country':
         return {
           key: `locker-${r.country}`,
@@ -55,17 +58,17 @@ export async function PdpDelivery({
           label: r.country === 'ES'
             ? zoneLabel.es
             : t('pdp.lockerTo', { country: regionNames?.of(r.country) ?? r.country }),
-          price: fmt(r.price),
+          price: price(r.price),
         };
       case 'locker-zone':
         return {
           key: `locker-${r.zone}`,
           testId: `pdp-locker-${r.zone}`,
           label: r.multiZone ? zoneLabel[r.zone] : t('ship.paczkomatT'),
-          price: fmt(r.price),
+          price: price(r.price),
         };
       case 'courier':
-        return { key: 'courier', label: t('ship.courierT'), price: fmt(r.price) };
+        return { key: 'courier', label: t('ship.courierT'), price: price(r.price) };
     }
   };
 

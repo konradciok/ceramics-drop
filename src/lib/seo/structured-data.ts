@@ -2,9 +2,10 @@ import type { Graph, Organization, WithContext } from 'schema-dts';
 import type { Locale } from '@/i18n/routing';
 import type { CategorySlug, Product } from '@/lib/types';
 import { getCategory, getProductsByCategory, productDisplayName } from '@/lib/products';
-import { COURIER_ENABLED, PRICE_EUR } from '@/lib/pricing';
+import { COURIER_ENABLED, priceOfCurrency } from '@/lib/pricing';
 import type { ShippingRatesBundle } from '@/lib/shipping-rates/last-known-good';
 import { deliveryRatesFor } from '@/lib/shipping-rates/delivery-rates';
+import { freeShippingThreshold, shippingAfterThreshold } from '@/lib/free-shipping';
 import { checkoutCountries, DESTINATIONS, type DestinationCountry } from '@/lib/delivery/destinations';
 import { SITE_NAME, SITE_URL, PRODUCT_BRAND_NAME, STUDIO } from '@/lib/site';
 import { absoluteUrl } from '@/lib/seo/urls';
@@ -39,13 +40,19 @@ function resolveDescription(override: string | undefined, rawNotes: unknown, not
  * the destination registry: Spain 4, elsewhere 7 business days). Handling is
  * the owner-confirmed term (shipping.s2P): orders are fulfilled within 2
  * business days. The courier rate (PL only) appears only with COURIER_ENABLED.
+ *
+ * `price` is the offer's own price in the JSON-LD currency: when that piece
+ * alone reaches the free-shipping threshold, every rate is 0 — what checkout
+ * charges for a cart holding only it. No schema.org threshold property is
+ * emitted; there is no standard one.
  */
-function shippingDetailsFor(locale: Locale, shipping: Pick<ShippingRatesBundle, 'domestic' | 'lockers'>) {
+function shippingDetailsFor(locale: Locale, shipping: Pick<ShippingRatesBundle, 'domestic' | 'lockers'>, price: number) {
   const currency = locale === 'pl' ? 'PLN' : 'EUR';
   const key = locale === 'pl' ? 'pln' : 'eur';
-  const rate = (country: DestinationCountry, value: number) => ({
+  const threshold = freeShippingThreshold(key);
+  const rate = (country: DestinationCountry, base: number) => ({
     '@type': 'OfferShippingDetails' as const,
-    shippingRate: { '@type': 'MonetaryAmount' as const, value, currency },
+    shippingRate: { '@type': 'MonetaryAmount' as const, value: shippingAfterThreshold(base, price, threshold), currency },
     shippingDestination: { '@type': 'DefinedRegion' as const, addressCountry: country },
     deliveryTime: {
       '@type': 'ShippingDeliveryTime' as const,
@@ -78,6 +85,16 @@ function standardReturnPolicy() {
 
 function merchantReturnPolicy() {
   return { ...standardReturnPolicy(), applicableCountry: shippingCountries() };
+}
+
+/**
+ * The piece's own price in the JSON-LD currency (PLN for `pl`, EUR otherwise),
+ * resolved exactly as the PDP displays it and checkout charges it — per-piece
+ * CMS prices and EUR overrides included, never the family table alone. The
+ * free-shipping decision in shippingDetailsFor() uses the same figure.
+ */
+function jsonLdPrice(product: Product, locale: Locale): number {
+  return priceOfCurrency(product, locale === 'pl' ? 'pln' : 'eur');
 }
 
 /** schema.org availability for a 1/1 piece, derived from its `sold` flag. */
@@ -127,8 +144,8 @@ type CollectionArgs = {
 /**
  * `@graph` for a collection page: a `BreadcrumbList` (Home → category) plus an
  * `ItemList` of every piece in the family as `Product` nodes with PLN offers.
- * Pieces are one-of-a-kind, so the price is the shared family price and
- * availability degrades to `SoldOut` once a piece sells.
+ * Each offer carries that piece's own price (a CMS price can differ within a
+ * family) and availability degrades to `SoldOut` once a piece sells.
  */
 export async function collectionSchema({ slug, locale, t, tRaw, soldIds = [], showroomIds = [], notes, shipping }: CollectionArgs): Promise<Graph> {
   const category = getCategory(slug);
@@ -155,27 +172,30 @@ export async function collectionSchema({ slug, locale, t, tRaw, soldIds = [], sh
         '@type': 'ItemList',
         name: categoryName,
         numberOfItems: products.length,
-        itemListElement: products.map((p, i) => ({
-          '@type': 'ListItem',
-          position: i + 1,
-          item: {
-            '@type': 'Product',
-            name: productDisplayName(p, singular),
-            description: resolveDescription(notes?.[p.id], rawNotes, p.noteIndex),
-            image: `${SITE_URL}${p.image}`,
-            category: categoryName,
-            brand: { '@type': 'Brand', name: PRODUCT_BRAND_NAME },
-            offers: {
-              '@type': 'Offer',
-              price: locale === 'pl' ? category.price : PRICE_EUR[slug],
-              priceCurrency: locale === 'pl' ? 'PLN' : 'EUR',
-              availability: availabilityFor(p.sold || sold.has(p.id), p.onlineAvailable === true && !showroom.has(p.id)),
-              url: absoluteUrl(locale, `/${slug}/${p.id}`),
-              shippingDetails: shippingDetailsFor(locale, shipping),
-              hasMerchantReturnPolicy: merchantReturnPolicy(),
+        itemListElement: products.map((p, i) => {
+          const offerPrice = jsonLdPrice(p, locale);
+          return {
+            '@type': 'ListItem',
+            position: i + 1,
+            item: {
+              '@type': 'Product',
+              name: productDisplayName(p, singular),
+              description: resolveDescription(notes?.[p.id], rawNotes, p.noteIndex),
+              image: `${SITE_URL}${p.image}`,
+              category: categoryName,
+              brand: { '@type': 'Brand', name: PRODUCT_BRAND_NAME },
+              offers: {
+                '@type': 'Offer',
+                price: offerPrice,
+                priceCurrency: locale === 'pl' ? 'PLN' : 'EUR',
+                availability: availabilityFor(p.sold || sold.has(p.id), p.onlineAvailable === true && !showroom.has(p.id)),
+                url: absoluteUrl(locale, `/${slug}/${p.id}`),
+                shippingDetails: shippingDetailsFor(locale, shipping, offerPrice),
+                hasMerchantReturnPolicy: merchantReturnPolicy(),
+              },
             },
-          },
-        })),
+          };
+        }),
       },
     ],
   };
@@ -250,6 +270,7 @@ export function productSchema({ product, locale, t, tRaw, description: descripti
   const collectionUrl = absoluteUrl(locale, `/${product.category}`);
   const productUrl = absoluteUrl(locale, `/${product.category}/${product.id}`);
   const images = [product.image, ...(product.gallery ?? [])].map((img) => `${SITE_URL}${img}`);
+  const offerPrice = jsonLdPrice(product, locale);
 
   return {
     '@context': 'https://schema.org',
@@ -277,12 +298,12 @@ export function productSchema({ product, locale, t, tRaw, description: descripti
         ],
         offers: {
           '@type': 'Offer',
-          price: locale === 'pl' ? product.price : PRICE_EUR[product.category],
+          price: offerPrice,
           priceCurrency: locale === 'pl' ? 'PLN' : 'EUR',
           // Showroom pieces are not purchasable — never advertise them InStock.
           availability: availabilityFor(product.sold, product.onlineAvailable === true && !product.showroom),
           url: productUrl,
-          shippingDetails: shippingDetailsFor(locale, shipping),
+          shippingDetails: shippingDetailsFor(locale, shipping, offerPrice),
           hasMerchantReturnPolicy: merchantReturnPolicy(),
         },
       },

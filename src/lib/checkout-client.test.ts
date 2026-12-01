@@ -1,6 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+
+// The free-shipping threshold seam (src/lib/free-shipping.ts); unset unless a test sets it.
+const freeShipping = vi.hoisted(() => ({ threshold: {} as Partial<Record<'pln' | 'eur' | 'gbp', number>> }));
+vi.mock('./free-shipping', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./free-shipping')>();
+  return { ...actual, freeShippingThreshold: (c: 'pln' | 'eur' | 'gbp') => freeShipping.threshold[c] ?? null };
+});
+
 import {
   attemptIdentityKey,
+  cartShippingEstimate,
   cartSummaryAmounts,
   checkoutPreBodyError,
   parseCheckoutAmounts,
@@ -286,5 +295,30 @@ describe('marketing opt-in frozen per checkout attempt', () => {
     expect(readSentMarketingOptIn('k', 'a1', storage)).toBeNull();
     storage.setItem('k', JSON.stringify(['a1']));
     expect(readSentMarketingOptIn('k', 'a1', storage)).toBeNull();
+  });
+});
+
+describe('cartShippingEstimate', () => {
+  afterEach(() => {
+    freeShipping.threshold = {};
+  });
+
+  it('is the base fee without a threshold', () => {
+    expect(cartShippingEstimate({ currency: 'pln', base: 65, subtotal: 10_000, discount: 0 })).toBe(65);
+  });
+
+  it('waives the fee once subtotal − discount reaches the threshold, like checkout', () => {
+    freeShipping.threshold = { pln: 500 };
+    expect(cartShippingEstimate({ currency: 'pln', base: 65, subtotal: 499, discount: 0 })).toBe(65);
+    expect(cartShippingEstimate({ currency: 'pln', base: 65, subtotal: 500, discount: 0 })).toBe(0);
+    // A promo that drops the net below the line brings the fee back.
+    expect(cartShippingEstimate({ currency: 'pln', base: 65, subtotal: 520, discount: 52 })).toBe(65);
+    expect(cartShippingEstimate({ currency: 'pln', base: 65, subtotal: 600, discount: 60 })).toBe(0);
+  });
+
+  it("reads the cart currency's own threshold", () => {
+    freeShipping.threshold = { eur: 120 };
+    expect(cartShippingEstimate({ currency: 'eur', base: 15, subtotal: 120, discount: 0 })).toBe(0);
+    expect(cartShippingEstimate({ currency: 'gbp', base: 13, subtotal: 120, discount: 0 })).toBe(13);
   });
 });
