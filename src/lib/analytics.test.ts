@@ -27,6 +27,7 @@ import {
   redactSensitiveUrl,
   toAnalyticsItem,
 } from './analytics';
+import { resetClarityQueueForTests } from './clarity';
 
 const product = (id: string) => {
   const found = registryProductById(id);
@@ -35,6 +36,7 @@ const product = (id: string) => {
 };
 
 afterEach(() => {
+  resetClarityQueueForTests();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -391,7 +393,7 @@ describe('pushDataLayer', () => {
     const clarity = vi.fn();
     vi.stubGlobal('window', {
       dataLayer: [],
-      document: { documentElement: { dataset: {} } },
+      document: { documentElement: { dataset: {} }, cookie: 'ciok_consent=granted' },
       location: { hostname: 'example.com' },
       clarity,
     });
@@ -437,12 +439,31 @@ describe('pushDataLayer', () => {
   it('never calls Clarity while it is not loaded (consent denied)', () => {
     vi.stubGlobal('window', {
       dataLayer: [],
-      document: { documentElement: { dataset: {} } },
+      document: { documentElement: { dataset: {} }, cookie: 'ciok_consent=denied' },
       location: { hostname: 'example.com' },
     });
 
     expect(() => pushDataLayer(buildAddToCartEvent(product('k01')))).not.toThrow();
     expect((window as { clarity?: unknown }).clarity).toBeUndefined();
+  });
+
+  it('stops mirroring to an SDK that is still loaded once the consent cookie is withdrawn', () => {
+    const clarity = vi.fn();
+    vi.stubGlobal('window', {
+      dataLayer: [],
+      document: { documentElement: { dataset: {} }, cookie: 'ciok_consent=denied' },
+      location: { hostname: 'example.com' },
+      clarity,
+    });
+
+    pushDataLayer(
+      buildBeginCheckoutEventFromItems(analyticsItemsForIds(['k01']), {
+        shippingCost: 18,
+        shippingMethod: 'paczkomat',
+      }),
+    );
+
+    expect(clarity).not.toHaveBeenCalled();
   });
 
   it('pushes no reset before an event without ecommerce or meta', () => {

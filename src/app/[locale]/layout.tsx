@@ -5,6 +5,7 @@ import '@/styles/motion.css';
 
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
+import { Suspense } from 'react';
 import { NextIntlClientProvider, hasLocale } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -14,6 +15,7 @@ import { HeaderHeightProbe } from '@/components/layout/HeaderHeightProbe';
 import { Footer } from '@/components/layout/Footer';
 import { AnalyticsEvents } from '@/components/analytics/AnalyticsEvents';
 import { AuthAnalytics } from '@/components/analytics/AuthAnalytics';
+import { ClarityDropTag } from '@/components/analytics/ClarityDropTag';
 import { GoogleTagManager } from '@/components/analytics/GoogleTagManager';
 import { defaultConsentSnippet } from '@/components/consent/consent-mode';
 import { ConsentBanner } from '@/components/consent/ConsentBanner';
@@ -91,6 +93,10 @@ export default async function LocaleLayout({ children, params }: Props) {
         <NextIntlClientProvider>
           <CurrencyProvider initial={currency}>
             <AnalyticsEvents />
+            {/* Streams after the page: the active-drop read never delays it. */}
+            <Suspense fallback={null}>
+              <ClarityDropTag />
+            </Suspense>
             <AuthAnalytics />
             <HeaderHeightProbe />
             <Header />
