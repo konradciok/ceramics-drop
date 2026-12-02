@@ -32,6 +32,10 @@ async function stubClarity(page: Page): Promise<void> {
   });
 }
 
+// The PDP's buy button has no test id (only tiles do); the mobile sticky bar
+// can repeat it, so take the first.
+const addOnPdp = (page: Page) => page.getByRole('button', { name: 'Dodaj do koszyka' }).first().click();
+
 const clarityCalls = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem('e2e_clarity') ?? '[]') as unknown[][]);
 
@@ -63,11 +67,11 @@ test.describe('Clarity bridge @ci', () => {
     // view_item fires after hydration; only then is the add button live.
     await expect.poll(() => clarityEvents(page), { message: 'view_item on the PDP' }).toContain('view_item');
     const calls = await clarityCalls(page);
-    expect(calls).toContainEqual(['set', 'currency', 'PLN']);
+    expect(calls).toContainEqual(['set', 'currency', 'pln']);
     expect(calls.some((c) => c[0] === 'set' && c[1] === 'drop')).toBe(true);
 
     await dismissConsent(page);
-    await page.locator(sel.addToCart).first().click();
+    await addOnPdp(page);
     await expect.poll(() => clarityEvents(page), { message: 'add_to_cart' }).toContain('add_to_cart');
 
     await goToCart(page);
@@ -100,7 +104,7 @@ test.describe('Clarity bridge @ci', () => {
     await resetCart(page);
     await page.goto(`/kubki/${PIECE}`);
     await dismissConsent(page);
-    await page.locator(sel.addToCart).first().click();
+    await addOnPdp(page);
     await goToCart(page);
     await expect(page.locator(sel.cartLine).first()).toBeVisible();
     expect(await page.evaluate(() => typeof (window as { clarity?: unknown }).clarity)).toBe('undefined');
