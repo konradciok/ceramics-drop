@@ -8,6 +8,7 @@ import {
 } from './gift-cards';
 import type { Product } from './types';
 import type { CurrencyCode } from './format';
+import { mirrorToClarity } from './clarity';
 
 export const ANALYTICS_CURRENCY: CurrencyCode = 'PLN';
 const BRAND = 'Anna Ciok Ceramics';
@@ -559,6 +560,9 @@ export function pushDataLayer(event: DataLayerEvent | MarketDirectionsEvent): vo
   };
   window.dataLayer.push(payload);
   mirrorDebugEvent(payload);
+  // Funnel steps reach Clarity by name only (allowlist, never the payload);
+  // a no-op until the consent-gated GTM tag has created window.clarity.
+  mirrorToClarity(payload);
 }
 
 function mirrorDebugEvent(event: {

@@ -303,6 +303,25 @@ so gating is mandatory.
 
 If a later container or `clarity.js` change breaks the GCM path, `analytics_Storage` stays `denied` after Accept. The fix then is a GTM Custom HTML tag that sends `consentv2` on `consent_update`.
 
+### Events, session tags and masking (app side)
+
+The tag itself stays in GTM. The app only *talks to* an already-loaded Clarity through `src/lib/clarity.ts`. Its helpers are `clarityEvent`, `claritySet` and `clarityUpgrade`. Each one is a no-op unless `window.clarity` is a function, and only the consent-gated GTM tag creates it. So nothing reaches Clarity while consent is denied, and the app must never stub that global itself.
+
+- **Events, mirrored centrally.** `pushDataLayer` (`src/lib/analytics.ts`) mirrors an allowlist to `clarity('event', name)`, by name only and never the payload:
+  - the funnel events `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout` and `purchase` (`CLARITY_FUNNEL_EVENTS`);
+  - the `site_engagement` types `checkout_validation_error` and `payment_failed` (`CLARITY_ENGAGEMENT_EVENTS`), sent under their `engagement_type`, not as `site_engagement`.
+
+  `begin_checkout` also calls `clarity('upgrade', 'begin_checkout')`, so checkout sessions are kept in full instead of sampled. Add a new mirrored event to these lists, not as a component-level call.
+- **Session tags.** `AnalyticsEvents` sets `currency` (the display currency) and `drop` (`FALLBACK_CURRENT_DROP_ID`) on every page view. If consent is given mid-page, the tags land on the next navigation.
+- **Masking.** Clarity masks input values by default, but not text that echoes personal data. Containers that render it carry `data-clarity-mask="true"`:
+  - the cart's delivery `<form>`, with the email-domain hint and the chosen point's address;
+  - the payment step's delivery recap (name, email, phone);
+  - the signed-in `/konto` panel and `/konto/zamowienia/[id]`.
+
+  The thank-you pages (`koszyk/return`, `koszyk/potwierdzenie`) show no personal data. Stripe's PaymentElement is a cross-origin iframe and is not recorded. Any new surface that prints a name, email, phone, address or order id needs the same attribute.
+- **No PII in Clarity calls.** Never pass an email, name, address, phone, order number or payment id to a Clarity helper. Clarity events and tags are visible to everyone with access to the project. `analytics.test.ts` asserts that the mirrored calls carry no email, order number or field list.
+- **Recordings and URLs.** Clarity records page URLs. The return page arrives with `payment_intent_client_secret` in the query, and it strips the parameter as soon as it has read it (`stripUrlParams`). A recording that starts on that page can still show the original URL. Clarity's dashboard settings decide whether URL query strings are kept.
+
 The privacy policy (`privacy.s5*`) names GA4, the Meta Pixel and Clarity and links each provider's privacy notice. Microsoft's [disclosure guidance](https://learn.microsoft.com/en-us/clarity/setup-and-installation/privacy-disclosure) asks for that link. The policy also describes the consent-gated server-side Purchase to GA4 MP and Meta CAPI (`src/lib/marketing/conversions.ts`), including which hashed fields go to Meta. Update that copy if a tag or a CAPI field changes.
 
 ## Search Console & Bing (verification — no tracking tag)

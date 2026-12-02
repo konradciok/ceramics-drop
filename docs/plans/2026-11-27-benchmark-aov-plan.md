@@ -63,7 +63,7 @@ Listed so nobody "helpfully" adds them later:
 
 | Task | PR title (suggested) | Depends on | Owner input | Size |
 |---|---|---|---|---|
-| [ ] B1 | `feat(analytics): Clarity funnel events and PII masking` | none | none | S |
+| [x] B1 | `feat(analytics): Clarity funnel events and PII masking` | none | none | S |
 | [x] B2 | `feat(shop): family chips filter the shop` | none | none | S |
 | [ ] B3 | `feat(pdp): size next to the price, measure on mixed tiles, family scale slide` | none | none for code | S–M |
 | [x] B4 | `feat(checkout): free-shipping threshold engine (dark)` | none | none (ships switched off) | M |
@@ -178,6 +178,13 @@ least *Balanced* and exclude the studio's own IPs. Create funnels PDP → cart
 (`add_to_cart`) → `begin_checkout` → `purchase`. Watch 10 recordings of
 sessions with `begin_checkout` and no `purchase` each week during the drop.
 Note findings in the private report.
+
+**As built (2026-12-02).** Done as planned, with these differences:
+- Step 5 (the consent API) needed no code. `setConsent('denied')` already sends `consentv2` on a withdrawal. The GCM path on Accept was verified on production on 2026-11-27 (container v21; `docs/analytics-stack.md` § Microsoft Clarity). Microsoft's [GCM page](https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-gcm) says a site already on GCM needs no extra change. The tag fires only after `analytics_storage` is granted, so Clarity always loads with GCM already `granted`.
+- The mirroring lives in `mirrorToClarity()` (`src/lib/clarity.ts`), called once at the end of `pushDataLayer`. The allowlists are `CLARITY_FUNNEL_EVENTS` and `CLARITY_ENGAGEMENT_EVENTS`.
+- The session tags are set in `AnalyticsEvents`, the layout's analytics island. `drop` is `FALLBACK_CURRENT_DROP_ID`, the same committed id the announcement bar is pinned to.
+- Masking: the cart's delivery `<form>`, the payment-step recap, and the signed-in `/konto` panel and order detail. The two thank-you pages show no name or email and got nothing.
+- The privacy policy already names Clarity (`privacy.s5Li3`, added with the 2026-11-27 consent work). What B8 still adds: the masking sentence, the weekly review routine and a `docs/STATUS.md` row.
 
 ## B2 — Family chips filter the shop
 

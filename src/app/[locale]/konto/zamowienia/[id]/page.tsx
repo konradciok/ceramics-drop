@@ -62,7 +62,7 @@ export default async function KontoOrderPage({ params }: Props) {
 
   return (
     <main>
-      <div className="account-wrap" data-testid="konto-order-detail">
+      <div className="account-wrap" data-testid="konto-order-detail" data-clarity-mask="true">
         <div>
           <Link href="/konto" className="account-back">← {t('account.backToAccount')}</Link>
           <div className="account-header" style={{ marginTop: 8 }}>
