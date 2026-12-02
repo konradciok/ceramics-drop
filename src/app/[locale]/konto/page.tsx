@@ -86,7 +86,7 @@ export default async function KontoPage({ params, searchParams }: Props) {
           </div>
         </div>
       </section>
-      <div className="account-wrap" data-testid="konto-signed-in">
+      <div className="account-wrap" data-testid="konto-signed-in" data-clarity-mask="true">
         <div className="account-panel account-header">
           <div className="who">
             <strong>{user.name ?? user.email ?? t('account.heading')}</strong>

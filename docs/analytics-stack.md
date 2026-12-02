@@ -303,6 +303,39 @@ so gating is mandatory.
 
 If a later container or `clarity.js` change breaks the GCM path, `analytics_Storage` stays `denied` after Accept. The fix then is a GTM Custom HTML tag that sends `consentv2` on `consent_update`.
 
+### Events, session tags and masking (app side)
+
+The tag itself stays in GTM. The app only *talks to* Clarity through `src/lib/clarity.ts`. Its helpers are `clarityEvent`, `claritySet` and `clarityUpgrade`. Only the consent-gated GTM tag creates `window.clarity`; the app must never stub that global itself. Every call passes two checks:
+
+- **Consent at call time.** A call is sent only while the `ciok_consent` cookie reads `granted`; otherwise it is dropped and never replayed. The cookie is read at the moment of the call, not taken from "the SDK is loaded". A buyer can accept in one tab and withdraw in another: only the withdrawing tab reloads, and the other keeps a live `window.clarity`. The withdrawal signal itself (`consentv2` in `setConsent`) bypasses this gate.
+- **SDK readiness.** GTM loads after hydration, so a consented `view_item` on a landing page or a `purchase` on the Stripe return page can come before the SDK. Such calls wait in a queue of at most `CLARITY_QUEUE_MAX` calls. The queue is checked every 250 ms and delivered in order once `window.clarity` exists. It is dropped as soon as consent is no longer `granted`, or after 30 s without the SDK (a blocker, for example).
+
+- **Events, mirrored centrally.** `pushDataLayer` (`src/lib/analytics.ts`) mirrors an allowlist to `clarity('event', name)`, by name only and never the payload:
+  - the funnel events `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout` and `purchase` (`CLARITY_FUNNEL_EVENTS`);
+  - the `site_engagement` types `checkout_validation_error` and `payment_failed` (`CLARITY_ENGAGEMENT_EVENTS`), sent under their `engagement_type`, not as `site_engagement`.
+
+  `begin_checkout` also calls `clarity('upgrade', 'begin_checkout')`, so checkout sessions are kept in full instead of sampled. Add a new mirrored event to these lists, not as a component-level call.
+- **Session tags.** `ClaritySessionTags` sets two tags on every page view and again when consent is granted mid-page (`CONSENT_CHANGE_EVENT`):
+  - `currency`: the display currency;
+  - `drop`: the drops on sale now, from `getActiveDropIds()`, a request-scoped read of active `drops` rows. Its value is sorted, comma-joined ids, `none` between drops, or `unknown` when the read failed (`dropTagValue`).
+
+  The layout renders it through `ClarityDropTag` inside `<Suspense fallback={null}>`, so the read streams after the page and never delays it.
+- **Masking.** Clarity masks input values by default, but not text that echoes personal data. Containers that render it carry `data-clarity-mask="true"`:
+  - the cart's delivery `<form>`, with the email-domain hint and the chosen point's address;
+  - the payment step's delivery recap (name, email, phone);
+  - the signed-in `/konto` panel and `/konto/zamowienia/[id]`;
+  - the gift-card balance confirmation `/koszyk/potwierdzenie` (order id, amounts, remaining card balance).
+
+  `koszyk/return` shows no personal data. Stripe's PaymentElement is a cross-origin iframe and is not recorded. Any new surface that prints a name, email, phone, address or order id needs the same attribute.
+- **No PII in Clarity calls.** Never pass an email, name, address, phone, order number or payment id to a Clarity helper. Clarity events and tags are visible to everyone with access to the project. `analytics.test.ts` asserts that the mirrored calls carry no email, order number or field list.
+- **Recordings and URLs.** Clarity records page URLs, referrers and clicked URLs, and the page attributes cannot mask them. Sensitive query parameters reach two pages:
+  - `/koszyk/return?payment_intent=…&payment_intent_client_secret=…`. The page strips both once read (`stripUrlParams`), so later navigations carry a clean referrer, but the first recorded URL can include them.
+  - `/koszyk/potwierdzenie?order=…&receipt=…`. The receipt is the signed link to the confirmation and stays in the URL. The page sets `referrer: no-referrer`, so the next page does not inherit it.
+
+  The private-sale `sale` and CMS `preview` tokens are stripped from the address bar on arrival (`e2e/analytics-token-leak.spec.ts`).
+
+  **Operator action:** Clarity masks URL parameters only on request to Clarity support (see [Clarity FAQ, "Does Clarity support masking URL parameters?"](https://learn.microsoft.com/en-us/clarity/faq)): email clarityMS@microsoft.com with the project id `x4ijmp7qch` and the parameter names `payment_intent`, `payment_intent_client_secret`, `order`, `receipt`, `sale` and `preview`. Names are case-sensitive. The masking applies project-wide, to page URLs only, not to referrer or clicked URLs, so the `no-referrer` policy and the address-bar strips above remain needed.
+
 The privacy policy (`privacy.s5*`) names GA4, the Meta Pixel and Clarity and links each provider's privacy notice. Microsoft's [disclosure guidance](https://learn.microsoft.com/en-us/clarity/setup-and-installation/privacy-disclosure) asks for that link. The policy also describes the consent-gated server-side Purchase to GA4 MP and Meta CAPI (`src/lib/marketing/conversions.ts`), including which hashed fields go to Meta. Update that copy if a tag or a CAPI field changes.
 
 ## Search Console & Bing (verification — no tracking tag)

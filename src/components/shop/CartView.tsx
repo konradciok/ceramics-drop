@@ -1435,7 +1435,10 @@ export function CartView({
           // keyboard's Go) submits it, and the pay button — outside, next to
           // the total — is its submit button via form=. The Stripe form that
           // replaces the button later is never nested inside it.
-          <form id={DELIVERY_FORM_ID} noValidate onSubmit={handleDeliverySubmit} onFocusCapture={reportFormStart}>
+          // data-clarity-mask: the form echoes personal data as text, not only in
+          // inputs (the email-domain hint, the chosen point's address), and
+          // Clarity masks only input values by default.
+          <form id={DELIVERY_FORM_ID} noValidate onSubmit={handleDeliverySubmit} onFocusCapture={reportFormStart} data-clarity-mask="true">
           <div className="cart-section">
             <div className="cart-section-label">{t('cart.delivery')}</div>
             {destinations.length > 1 && (
@@ -1767,7 +1770,7 @@ export function CartView({
         )}
 
         {clientSecret && recapContact && (
-          <section className="cart-section delivery-recap" aria-labelledby="delivery-recap-h" data-testid="delivery-recap">
+          <section className="cart-section delivery-recap" aria-labelledby="delivery-recap-h" data-testid="delivery-recap" data-clarity-mask="true">
             <div className="delivery-recap-head">
               <h2 className="cart-section-label" id="delivery-recap-h">{t('cart.deliveryDetails')}</h2>
               {/* v1: plain card payments only — a gift-card balance order and a

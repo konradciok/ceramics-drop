@@ -67,6 +67,30 @@ export const getCeramicSaleState = cache(async (): Promise<CeramicSaleState> => 
   }
 });
 
+/**
+ * Ids of the drops on sale now (`drops.status = 'active'`), or null when they
+ * could not be read. A light read of the drops table only, for analytics
+ * context (the Clarity `drop` tag). It is never used to gate a sale: that is
+ * `getCeramicSaleState`. Request-scoped, like it, and never cached across
+ * requests.
+ */
+export const getActiveDropIds = cache(async (): Promise<string[] | null> => {
+  if (ceramicSaleFixtureEnabled()) {
+    return ceramicSaleFixture().drops.filter((d) => d.status === 'active').map((d) => d.id);
+  }
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from('drops')
+      .select('id')
+      .eq('status', 'active')
+      .abortSignal(supabaseTimeout());
+    if (error) throw error;
+    return (data ?? []).map((d: { id: string }) => d.id);
+  } catch {
+    return null;
+  }
+});
+
 export function mergeCeramicSaleState(products: Product[], state: CeramicSaleState, now = Date.now()): Product[] {
   const pieces = new Map(state.pieces.map((p) => [p.product_id, p]));
   const drops = new Map(state.drops.map((d) => [d.id, d]));

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ceramicSaleFixtureEnabled, mergeCeramicSaleState, getCeramicSaleState, type CeramicSaleState } from './ceramic-sale-state';
+import { ceramicSaleFixtureEnabled, mergeCeramicSaleState, getActiveDropIds, getCeramicSaleState, type CeramicSaleState } from './ceramic-sale-state';
 import type { Product } from './types';
 import { FALLBACK_CURRENT_DROP_ID } from './products';
 
@@ -101,5 +101,22 @@ describe('ceramicSaleFixtureEnabled (hermetic e2e only)', () => {
     expect(state!.pieces.length).toBeGreaterThan(0);
     expect(state!.pieces.every((p) => p.status === 'available' && !p.showroom)).toBe(true);
     expect(state!.drops.every((d) => d.status === 'active')).toBe(true);
+  });
+
+  it('reports every fixture drop as active for the Clarity drop tag', async () => {
+    let ids: string[] | null | undefined;
+    await new Promise<void>((resolve, reject) => {
+      withEnv({ E2E_CERAMIC_SALE_FIXTURE: '1', SUPABASE_URL: undefined }, () => {
+        getActiveDropIds().then((v) => { ids = v; resolve(); }, reject);
+      });
+    });
+    expect(ids).toContain(FALLBACK_CURRENT_DROP_ID);
+  });
+});
+
+describe('getActiveDropIds', () => {
+  it('answers null (tag "unknown"), never throws, when the drops cannot be read', async () => {
+    // ./supabase is mocked offline for this file.
+    await expect(getActiveDropIds()).resolves.toBeNull();
   });
 });

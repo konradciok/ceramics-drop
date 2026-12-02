@@ -27,6 +27,7 @@ import {
   redactSensitiveUrl,
   toAnalyticsItem,
 } from './analytics';
+import { resetClarityQueueForTests } from './clarity';
 
 const product = (id: string) => {
   const found = registryProductById(id);
@@ -35,6 +36,7 @@ const product = (id: string) => {
 };
 
 afterEach(() => {
+  resetClarityQueueForTests();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -385,6 +387,83 @@ describe('pushDataLayer', () => {
     // An explicit undefined (not an absent key) is what overwrites GTM's model.
     expect(Object.hasOwn(error, 'fields')).toBe(true);
     expect(error.fields).toBeUndefined();
+  });
+
+  it('mirrors only allowlisted funnel events to Clarity, by name and without payload', () => {
+    const clarity = vi.fn();
+    vi.stubGlobal('window', {
+      dataLayer: [],
+      document: { documentElement: { dataset: {} }, cookie: 'ciok_consent=granted' },
+      location: { hostname: 'example.com' },
+      clarity,
+    });
+
+    pushDataLayer(buildViewItemEvent(product('k01')));
+    pushDataLayer(buildAddToCartEvent(product('k01')));
+    pushDataLayer(buildEngagementEvent('language_change', { to_locale: 'en' }));
+    pushDataLayer(buildEngagementEvent('checkout_validation_error', { fields: 'email,point' }));
+    pushDataLayer(
+      buildBeginCheckoutEventFromItems(analyticsItemsForIds(['k01']), {
+        shippingCost: 18,
+        shippingMethod: 'paczkomat',
+        userData: { em: 'buyer@example.com' },
+      }),
+    );
+    pushDataLayer(
+      buildPurchaseEventFromItems(analyticsItemsForIds(['k01']), {
+        orderNo: 'ACC-1234',
+        shippingCost: 18,
+        shippingMethod: 'paczkomat',
+        userData: { em: 'buyer@example.com' },
+      }),
+    );
+    pushDataLayer(buildEngagementEvent('payment_failed', { status: 'requires_payment_method' }));
+    pushDataLayer(buildPageViewEvent({ pageLocation: 'https://x.test/', pagePath: '/', pageTitle: 'Home', locale: 'pl' }));
+
+    expect(clarity.mock.calls).toEqual([
+      ['event', 'view_item'],
+      ['event', 'add_to_cart'],
+      ['event', 'checkout_validation_error'],
+      ['event', 'begin_checkout'],
+      ['upgrade', 'begin_checkout'],
+      ['event', 'purchase'],
+      ['event', 'payment_failed'],
+    ]);
+    // No email, order number or field list ever reaches Clarity.
+    const sent = JSON.stringify(clarity.mock.calls);
+    expect(sent).not.toContain('buyer@example.com');
+    expect(sent).not.toContain('ACC-1234');
+    expect(sent).not.toContain('email,point');
+  });
+
+  it('never calls Clarity while it is not loaded (consent denied)', () => {
+    vi.stubGlobal('window', {
+      dataLayer: [],
+      document: { documentElement: { dataset: {} }, cookie: 'ciok_consent=denied' },
+      location: { hostname: 'example.com' },
+    });
+
+    expect(() => pushDataLayer(buildAddToCartEvent(product('k01')))).not.toThrow();
+    expect((window as { clarity?: unknown }).clarity).toBeUndefined();
+  });
+
+  it('stops mirroring to an SDK that is still loaded once the consent cookie is withdrawn', () => {
+    const clarity = vi.fn();
+    vi.stubGlobal('window', {
+      dataLayer: [],
+      document: { documentElement: { dataset: {} }, cookie: 'ciok_consent=denied' },
+      location: { hostname: 'example.com' },
+      clarity,
+    });
+
+    pushDataLayer(
+      buildBeginCheckoutEventFromItems(analyticsItemsForIds(['k01']), {
+        shippingCost: 18,
+        shippingMethod: 'paczkomat',
+      }),
+    );
+
+    expect(clarity).not.toHaveBeenCalled();
   });
 
   it('pushes no reset before an event without ecommerce or meta', () => {
