@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { completePaidOrder } from './complete-paid-order';
 
-const effects = vi.hoisted(() => ({ confirmation: vi.fn(), studio: vi.fn(), purchased: vi.fn(), issue: vi.fn(), subscribe: vi.fn() }));
+const effects = vi.hoisted(() => ({ confirmation: vi.fn(), studio: vi.fn(), purchased: vi.fn(), issue: vi.fn(), subscribe: vi.fn(), alert: vi.fn() }));
 vi.mock('@/lib/email', () => ({ emailOrderConfirmationToCustomer: effects.confirmation, emailNewOrderToStudio: effects.studio }));
 vi.mock('@/lib/resend-events', () => ({ sendPurchasedEvent: effects.purchased }));
 vi.mock('./issue-balance-gift-card', () => ({ issueBalanceGiftCard: effects.issue }));
 vi.mock('@/lib/newsletter', () => ({ subscribeNewsletterContact: effects.subscribe }));
+vi.mock('@/lib/worker-sentry', () => ({ captureWorkerAlert: effects.alert, serializeError: (e: unknown) => String(e) }));
 vi.mock('@/lib/admin/actions', () => ({ createShipmentForOrder: vi.fn() }));
 vi.mock('@/lib/carriers/inpost-shipx/client', () => ({ inpostFromEnv: vi.fn() }));
 
@@ -34,7 +35,8 @@ function fixture() {
     return node;
   };
   const supabase = { from };
-  return { order, supabase, deps: { supabase, stripe: {}, env: {}, ctx: {} } as never };
+  const ctx = { waitUntil: vi.fn() };
+  return { order, supabase, ctx, deps: { supabase, stripe: {}, env: {}, ctx } as never };
 }
 
 describe('paid-order recovery', () => {
@@ -47,11 +49,21 @@ describe('paid-order recovery', () => {
     expect(effects.confirmation).toHaveBeenCalledOnce();
   });
   it('leaves a failed step retryable, without marking missing emails as sent', async () => {
-    const f = fixture(); effects.purchased.mockRejectedValueOnce(new Error('events unavailable'));
-    await expect(completePaidOrder('o1', f.deps)).rejects.toThrow('events unavailable');
+    const f = fixture(); effects.confirmation.mockRejectedValueOnce(new Error('mail unavailable'));
+    await expect(completePaidOrder('o1', f.deps)).rejects.toThrow('mail unavailable');
     expect(f.order.paid_processing_claim).toBeNull(); expect(f.order.paid_processing_completed_at).toBeNull();
     expect(f.order.confirmation_email_sent_at).toBeNull();
     expect(await completePaidOrder('o1', f.deps)).toBe(true);
+  });
+  it('a Resend Events failure alerts but never blocks the emails (best-effort, as on the cash path)', async () => {
+    const f = fixture(); effects.purchased.mockRejectedValueOnce(new Error('events unavailable'));
+    expect(await completePaidOrder('o1', f.deps)).toBe(true);
+    expect(effects.confirmation).toHaveBeenCalledOnce();
+    expect(effects.studio).toHaveBeenCalledOnce();
+    expect(f.order.paid_processing_completed_at).not.toBeNull();
+    expect(effects.alert).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ message: 'paid_order_purchased_event_failed' }));
+    // Sent in the background: the emails never wait on Sentry.
+    expect(f.ctx.waitUntil).toHaveBeenCalledWith(effects.alert.mock.results[0].value);
   });
   it('retries a failed studio email without resending the customer confirmation', async () => {
     const f = fixture(); effects.studio.mockRejectedValueOnce(new Error('mail unavailable'));
