@@ -125,6 +125,58 @@ test.describe('payment step @ci', () => {
   });
 });
 
+test.describe('back from a redirect payment, unpaid @ci', () => {
+  test.beforeEach(async ({ page, context }) => {
+    await mockGeowidget(page, context);
+  });
+
+  test('the cart keeps the pieces and moves their hold to the next attempt instead of dropping them as sold', async ({ page }) => {
+    const checkouts: Array<Record<string, unknown>> = [];
+    await reachPaymentStep(page, { onCheckout: (body) => checkouts.push(body) });
+    await expect(page.getByTestId('delivery-recap')).toBeVisible();
+
+    // P24 / Bizum left the site and came back unpaid: the order still holds
+    // the piece, so availability reads it as taken.
+    await page.unroute('**/api/inventory');
+    await page.route('**/api/inventory', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ sold: [], showroom: [], available: [], activeDrops: [] }),
+      }),
+    );
+    const edits: Array<Record<string, unknown>> = [];
+    await page.route('**/api/checkout/edit', async (route) => {
+      edits.push(route.request().postDataJSON() as Record<string, unknown>);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, transferred: 1 }) });
+    });
+    const inventory = page.waitForResponse('**/api/inventory');
+    await page.reload();
+    await inventory;
+
+    await expect.poll(() => edits.length).toBe(1);
+    expect(edits[0].orderId).toBe(checkouts[0].attemptId);
+    expect(edits[0].clientSecret).toBe('pi_e2e_secret_e2e');
+    const attemptId = await page.evaluate(() => localStorage.getItem('acc_checkout_attempt_v1'));
+    expect(edits[0].nextAttemptId).toBe(attemptId);
+    // Settled, and the piece is still in the cart.
+    await page.waitForTimeout(500);
+    await expect(page.locator(sel.cartLine)).toHaveCount(1);
+
+    // Paying again runs under the attempt that now holds the piece.
+    await dismissConsent(page);
+    await fillContact(page, 'anna@example.com');
+    if ((await page.locator('[data-testid="choose-locker"]').count()) > 0) {
+      await page.locator('[data-testid="choose-locker"]').click();
+      await mockLockerSelection(page);
+    }
+    await page.locator(sel.checkoutButton).click();
+    await expect(page.getByTestId('delivery-recap')).toBeVisible();
+    expect(checkouts).toHaveLength(2);
+    expect(checkouts[1].attemptId).toBe(edits[0].nextAttemptId);
+  });
+});
+
 test.describe('editing delivery from the payment step @ci', () => {
   test.beforeEach(async ({ page, context }) => {
     await mockGeowidget(page, context);

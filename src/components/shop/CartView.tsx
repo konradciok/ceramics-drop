@@ -5,6 +5,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { Elements } from '@stripe/react-stripe-js';
 import { getStripe, STRIPE_APPEARANCE } from '@/lib/stripe-client';
 import { useCart } from '@/store/cart';
+import { forgetOpenOrder, readOpenOrder, rememberOpenOrder } from '@/lib/open-order';
 import { CATEGORIES, registryProductById, isCategoryHidden, productDisplayName } from '@/lib/products';
 import type { CategorySlug, Product } from '@/lib/types';
 import type { CartLine } from '@/lib/cart-lines-server';
@@ -369,6 +370,11 @@ export function CartView({
   const [availableIds, setAvailableIds] = useState<Set<string> | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [attemptId, setAttemptId] = useState<string>(() => readOrCreateAttemptId());
+  // An unpaid order left by a redirect payment (see open-order.ts): null while its
+  // hold is being moved to this attempt, true once it is ours, false otherwise.
+  const [ownHold, setOwnHold] = useState<boolean | null>(() =>
+    typeof window !== 'undefined' && saleToken === null && readOpenOrder() ? null : false,
+  );
   // Opt-in already sent with this attemptId (null = nothing sent yet). While
   // set, the checkbox is locked to it — see readSentMarketingOptIn. Derived
   // per render: this page's own send wins, else the persisted one (read only
@@ -431,6 +437,25 @@ export function CartView({
         .finally(() => setPrivateSaleLoading(false));
       return;
     }
+    const openOrder = readOpenOrder();
+    if (openOrder) {
+      // Guard the id first: the cart lines resolving would otherwise swap it
+      // before the transfer lands (see heldUnsentAttempt).
+      heldUnsentAttempt.current = attemptId;
+      fetch('/api/checkout/edit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...openOrder, nextAttemptId: attemptId }),
+      })
+        .then((r) => {
+          // Any answer settles it: moved (200), or nothing left to move.
+          forgetOpenOrder();
+          if (r.ok) { checkoutResumedAfterEdit.current = true; setOwnHold(true); return; }
+          heldUnsentAttempt.current = null;
+          setOwnHold(false);
+        })
+        .catch(() => { heldUnsentAttempt.current = null; setOwnHold(false); });
+    }
     // Fetch availability only — the prune-against-it effect below applies it
     // once the cart-lines DTO has resolved which ids are real ceramic lines
     // in the first place (see that effect's own comment for why).
@@ -455,12 +480,15 @@ export function CartView({
   // id here would silently drop it before the unavailable-line effect below
   // ever saw it in `allLines`, losing the buyer-visible notice that effect
   // exists to show.
+  // While a redirect payment's hold is being reclaimed, the pieces read as
+  // reserved (not available): wait, and once they are ours keep them — the
+  // checkout POST still reports any that are gone.
   useEffect(() => {
-    if (!availableIds || linesStatus !== 'ready') return;
+    if (!availableIds || linesStatus !== 'ready' || ownHold !== false) return;
     allLines.forEach((l) => {
       if (l.kind === 'ceramic' && !availableIds.has(l.id)) remove(l.id);
     });
-  }, [availableIds, allLines, linesStatus, remove]);
+  }, [availableIds, allLines, linesStatus, remove, ownHold]);
 
   // Auto-remove any cart id the server-side resolver could not resolve
   // (unknown, withdrawn, malformed token) with a one-time visible notice —
@@ -927,6 +955,7 @@ export function CartView({
         body: JSON.stringify({ orderId: sentOrderId, clientSecret, nextAttemptId: attemptId }),
       });
       if (res.ok) {
+        forgetOpenOrder();
         heldUnsentAttempt.current = attemptId;
         checkoutResumedAfterEdit.current = true;
         pushDataLayer(buildEngagementEvent('checkout_edit_delivery', { page: 'cart' }));
@@ -1236,6 +1265,7 @@ export function CartView({
       // A later, separate purchase must never reuse this attemptId.
       if (!giftCard) {
         setSentOrderId(attemptId);
+        if (!privateSale) rememberOpenOrder({ orderId: attemptId, clientSecret: client_secret });
         resetAttemptId();
       }
       checkoutResumedAfterEdit.current = false;

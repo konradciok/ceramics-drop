@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import * as Sentry from '@sentry/nextjs';
 import { useCart } from '@/store/cart';
+import { forgetOpenOrder } from '@/lib/open-order';
 import { getStripe } from '@/lib/stripe-client';
 import { Link } from '@/i18n/navigation';
 import { Icon } from '@/components/ui/Icon';
@@ -61,10 +62,13 @@ export default function ReturnPage() {
               }
             }
             clear();
+            forgetOpenOrder();
             setStatus('ok');
             break;
           }
           case 'processing':
+            // Paid, just not settled: the cart must not try to reclaim its hold.
+            forgetOpenOrder();
             setStatus('processing');
             break;
           default: {
