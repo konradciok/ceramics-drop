@@ -1432,8 +1432,9 @@ describe('webhook markPaid under-fulfillment failed-write CAS guard (F10)', () =
     consoleErrorSpy.mockRestore();
   });
 
-  it('throws (5xx → Stripe retry) when the failed-status UPDATE errors, so the still-paid order is never shipped', async () => {
+  it('throws (5xx → Stripe retry) when the failed-status UPDATE errors, so the still-paid order is never shipped or reported', async () => {
     vi.mocked(createOrderShipment).mockClear();
+    vi.mocked(sendPurchaseConversions).mockClear();
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { supabase } = makeSucceededSupabase({
       casUpdate: { data: [{ id: 'o1', private_sale_id: null }], error: null },
@@ -1448,6 +1449,7 @@ describe('webhook markPaid under-fulfillment failed-write CAS guard (F10)', () =
 
     await expect(POST(succeededEventRequest())).rejects.toThrow(/under-fulfilment failed-status update failed: db down/);
     expect(createOrderShipment).not.toHaveBeenCalled();
+    expect(sendPurchaseConversions).not.toHaveBeenCalled();
     consoleErrorSpy.mockRestore();
   });
 
