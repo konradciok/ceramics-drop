@@ -24,8 +24,9 @@ Stripe retries automatically for up to 3 days. If retries are exhausted or you
 need it now: Workbench → the event → **Resend**.
 
 **Resending** `payment_intent.succeeded` **is safe.** Every effect is guarded:
-order flip is a CAS (`pending→paid`), customer/studio emails claim
-`*_sent_at` columns before sending, InPost shipment is guarded by `inpost_shipment_id`, private-sale consumption by
+order flip is a CAS (`pending→paid`), customer/studio emails are skipped once
+their `*_sent_at` column is set (stamped after the send; a resend inside 24 h is
+absorbed by the per-order Resend Idempotency-Key), InPost shipment is guarded by `inpost_shipment_id`, private-sale consumption by
 `consumed_at IS NULL`, and conversions dedupe on `purchase-<pi>`.
 
 **Resending** `charge.refunded` **/** `charge.dispute.closed` **is safe.** The release

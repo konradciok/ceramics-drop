@@ -617,12 +617,10 @@ function makeSucceededSupabase(opts: {
   variantRows?: QueryResult;
   /** The `id, email, ... , confirmation_email_sent_at, studio_email_sent_at` load. */
   emailOrderSelect?: QueryResult;
-  /** Result of the atomic `studio_email_sent_at IS NULL` claim UPDATE. */
+  /** Result of the `studio_email_sent_at IS NULL` stamp UPDATE (after the send). */
   studioClaim?: QueryResult;
-  /** Result of the atomic `confirmation_email_sent_at IS NULL` claim UPDATE. */
+  /** Result of the `confirmation_email_sent_at IS NULL` stamp UPDATE (after the send). */
   confirmClaim?: QueryResult;
-  /** Result of a `*_sent_at` claim RELEASE write (payload value null) — default success (L-7). */
-  claimRelease?: QueryResult;
   /** Make the conversions-claim UPDATE throw synchronously (L-7 outer-catch test). */
   conversionsClaimThrows?: boolean;
   /** The conversions `loadOrder` select (`id, payment_intent_id, status, subtotal, ...`). */
@@ -700,22 +698,12 @@ function makeSucceededSupabase(opts: {
             if ('studio_email_sent_at' in payload) {
               const write = { value: payload.studio_email_sent_at, filters: [] as Array<[string, unknown[]]> };
               studioClaimWrites.push(write);
-              return proxyChain(
-                payload.studio_email_sent_at === null
-                  ? opts.claimRelease ?? { data: [], error: null }
-                  : opts.studioClaim ?? { data: [], error: null },
-                (method, args) => write.filters.push([method, args]),
-              );
+              return proxyChain(opts.studioClaim ?? { data: [], error: null }, (method, args) => write.filters.push([method, args]));
             }
             if ('confirmation_email_sent_at' in payload) {
               const write = { value: payload.confirmation_email_sent_at, filters: [] as Array<[string, unknown[]]> };
               confirmClaimWrites.push(write);
-              return proxyChain(
-                payload.confirmation_email_sent_at === null
-                  ? opts.claimRelease ?? { data: [], error: null }
-                  : opts.confirmClaim ?? { data: [], error: null },
-                (method, args) => write.filters.push([method, args]),
-              );
+              return proxyChain(opts.confirmClaim ?? { data: [], error: null }, (method, args) => write.filters.push([method, args]));
             }
             if ('conversions_sent_at' in payload) {
               if (opts.conversionsClaimThrows) throw new Error('conversions claim blew up');
@@ -1590,7 +1578,7 @@ describe('webhook markPaid post-processing silent catches upgraded to Sentry (L-
     consoleErrorSpy.mockRestore();
   });
 
-  it('(2) an email-claim UPDATE failure alerts (the email is silently lost otherwise — the route 200s, so no redelivery)', async () => {
+  it('(2) a *_sent_at stamp failure after a successful send alerts (the email went out; only its marker is missing)', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const unclaimed = {
       id: 'o1', email: 'buyer@example.com', total: 10000, currency: 'pln',
@@ -1601,7 +1589,7 @@ describe('webhook markPaid post-processing silent catches upgraded to Sentry (L-
     const { supabase } = makeSucceededSupabase({
       ...freshSaleOpts(),
       emailOrderSelect: { data: unclaimed, error: null },
-      studioClaim: { data: null, error: { message: 'claim db down' } },
+      studioClaim: { data: null, error: { message: 'stamp db down' } },
       confirmClaim: { data: [{ id: 'o1' }], error: null },
     });
     supabaseImpl = supabase;
@@ -1609,47 +1597,10 @@ describe('webhook markPaid post-processing silent catches upgraded to Sentry (L-
     const res = await POST(succeededEventRequest());
 
     expect(res.status).toBe(200);
-    expect(emailNewOrderToStudio).not.toHaveBeenCalled();
-    expect(Sentry.captureMessage).toHaveBeenCalledWith('email_claim_failed', expect.objectContaining({
-      level: 'error',
+    expect(emailNewOrderToStudio).toHaveBeenCalledTimes(1);
+    expect(Sentry.captureMessage).toHaveBeenCalledWith('email_sent_stamp_failed', expect.objectContaining({
+      level: 'warning',
       extra: expect.objectContaining({ order_id: 'o1', column: 'studio_email_sent_at' }),
-    }));
-    consoleErrorSpy.mockRestore();
-  });
-
-  it('(3) a claim-release failure after 3 failed sends alerts (the stuck claim blocks every future retry)', async () => {
-    vi.mocked(emailNewOrderToStudio).mockRejectedValue(new Error('resend down'));
-    vi.mocked(emailOrderConfirmationToCustomer).mockRejectedValue(new Error('resend down'));
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const unclaimed = {
-      id: 'o1', email: 'buyer@example.com', total: 10000, currency: 'pln',
-      delivery_method: 'paczkomat', receiver_first_name: 'Ann', receiver_last_name: 'K',
-      inpost_target_point: 'WAW01', locale: 'pl',
-      confirmation_email_sent_at: null, studio_email_sent_at: null,
-    };
-    const { supabase } = makeSucceededSupabase({
-      ...freshSaleOpts(),
-      emailOrderSelect: { data: unclaimed, error: null },
-      studioClaim: { data: [{ id: 'o1' }], error: null },
-      confirmClaim: { data: [{ id: 'o1' }], error: null },
-      claimRelease: { data: null, error: { message: 'release db down' } },
-    });
-    supabaseImpl = supabase;
-
-    vi.useFakeTimers();
-    let res!: Response;
-    try {
-      const resPromise = POST(succeededEventRequest());
-      await vi.runAllTimersAsync();
-      res = await resPromise;
-    } finally {
-      vi.useRealTimers();
-    }
-
-    expect(res.status).toBe(200);
-    expect(Sentry.captureMessage).toHaveBeenCalledWith('email_claim_release_failed', expect.objectContaining({
-      level: 'error',
-      extra: expect.objectContaining({ order_id: 'o1' }),
     }));
     consoleErrorSpy.mockRestore();
   });
@@ -1849,8 +1800,8 @@ describe('webhook email idempotency on retry (F1)', () => {
     // a local retry after a timed-out-but-accepted request can't double-send.
     expect(vi.mocked(emailNewOrderToStudio).mock.calls[0][0]).toMatchObject({ idempotencyKey: 'studio-new-order/o1' });
     expect(vi.mocked(emailOrderConfirmationToCustomer).mock.calls[0][0]).toMatchObject({ idempotencyKey: 'order-confirmation/o1' });
-    // The claim must be ATOMIC: a plain update without the `.is(col, null)`
-    // filter would let two overlapping redeliveries both claim and both send.
+    // The stamp is guarded by `.is(col, null)`: it never overwrites a marker
+    // another path already wrote.
     expect(studioClaimWrites).toHaveLength(1);
     expect(studioClaimWrites[0].filters).toContainEqual(['is', ['studio_email_sent_at', null]]);
     expect(confirmClaimWrites).toHaveLength(1);
@@ -1884,7 +1835,37 @@ describe('webhook email idempotency on retry (F1)', () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it('releases the *_sent_at claim (CAS back to null on our own timestamp) when all 3 send attempts fail, so a replay can retry', async () => {
+  it('stamps *_sent_at only after the send, so a worker dying mid-send leaves the email retryable', async () => {
+    const stampsAtSend: number[] = [];
+    const { supabase, studioClaimWrites, confirmClaimWrites } = makeSucceededSupabase({
+      casUpdate: { data: [{ id: 'o1', private_sale_id: null }], error: null },
+      shipmentLookup: { data: { id: 'o1', status: 'paid' }, error: null },
+      soldCount: { count: 1, error: null },
+      ceramicCount: { count: 1, error: null },
+      variantRows: { data: [], error: null },
+      emailOrderSelect: { data: unclaimedOrderRow, error: null },
+      studioClaim: { data: [{ id: 'o1' }], error: null },
+      confirmClaim: { data: [{ id: 'o1' }], error: null },
+    });
+    vi.mocked(emailNewOrderToStudio).mockImplementationOnce(async () => {
+      stampsAtSend.push(studioClaimWrites.length);
+      return undefined as never;
+    });
+    vi.mocked(emailOrderConfirmationToCustomer).mockImplementationOnce(async () => {
+      stampsAtSend.push(confirmClaimWrites.length);
+      return undefined as never;
+    });
+    supabaseImpl = supabase;
+
+    const res = await POST(succeededEventRequest());
+
+    expect(res.status).toBe(200);
+    expect(stampsAtSend).toEqual([0, 0]);
+    expect(studioClaimWrites).toHaveLength(1);
+    expect(confirmClaimWrites).toHaveLength(1);
+  });
+
+  it('leaves *_sent_at NULL when all 3 send attempts fail, so a replay can retry', async () => {
     vi.mocked(emailNewOrderToStudio).mockRejectedValue(new Error('resend down'));
     vi.mocked(emailOrderConfirmationToCustomer).mockRejectedValue(new Error('resend down'));
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -1912,20 +1893,9 @@ describe('webhook email idempotency on retry (F1)', () => {
       vi.useRealTimers();
     }
 
-    // Still 200 (the email is best-effort), but the claim is handed back:
-    // write #1 claims with a timestamp, write #2 resets to null CAS'd on that
-    // exact timestamp — so a later redelivery/manual replay retries the send
-    // instead of finding a permanently-claimed column for a never-sent email.
     expect(res.status).toBe(200);
-    for (const [writes, col] of [
-      [studioClaimWrites, 'studio_email_sent_at'],
-      [confirmClaimWrites, 'confirmation_email_sent_at'],
-    ] as const) {
-      expect(writes).toHaveLength(2);
-      expect(typeof writes[0].value).toBe('string');
-      expect(writes[1].value).toBeNull();
-      expect(writes[1].filters).toContainEqual(['eq', [col, writes[0].value]]);
-    }
+    expect(studioClaimWrites).toHaveLength(0);
+    expect(confirmClaimWrites).toHaveLength(0);
     expect(emailNewOrderToStudio).toHaveBeenCalledTimes(3);
     expect(emailOrderConfirmationToCustomer).toHaveBeenCalledTimes(3);
     consoleErrorSpy.mockRestore();

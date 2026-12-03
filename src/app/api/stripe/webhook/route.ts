@@ -27,42 +27,24 @@ export const dynamic = 'force-dynamic';
 const PGRST_NO_ROWS = 'PGRST116';
 
 /**
- * Claim-then-send-once for an order email guarded by a `*_sent_at` column.
+ * Send-then-stamp for an order email guarded by a `*_sent_at` column.
  *
- * Claims atomically (UPDATE … WHERE IS NULL) BEFORE sending, so two
- * overlapping redeliveries can't both pass a stale null-check and both send.
- * The send gets 3 bounded attempts (quick retries survive transient Resend
- * blips); on final failure the claim is released — CAS'd on the exact
- * timestamp we wrote, so only OUR claim is cleared — letting a later
- * redelivery or manual Stripe event replay retry the send. Best-effort:
- * never throws (a lost email must not block fulfillment).
+ * The column is written only AFTER the send succeeds. A worker that dies
+ * between the two (CPU limit, deploy, Stripe timing out the request) leaves it
+ * NULL, so the redelivery sends again; every caller passes a per-order Resend
+ * Idempotency-Key, which absorbs that duplicate within 24 h. (The old
+ * claim-before-send order lost the email for good in that window.) Concurrent
+ * deliveries of one event are already serialized by the webhook_events ledger.
+ * The send gets 3 bounded attempts; on final failure the column stays NULL for
+ * a replay. Best-effort: never throws (a lost email must not block fulfillment).
  */
-async function sendEmailOnceWithClaim(
+async function sendEmailOnce(
   supabase: ReturnType<typeof getSupabaseAdmin>,
   orderId: string,
   column: 'studio_email_sent_at' | 'confirmation_email_sent_at',
   send: () => Promise<unknown>,
   idColumn?: 'resend_email_id',
 ): Promise<void> {
-  const claimAt = new Date().toISOString();
-  const { data: claimed, error: claimErr } = await supabase
-    .from('orders')
-    .update({ [column]: claimAt })
-    .eq('id', orderId)
-    .is(column, null)
-    .select('id');
-  if (claimErr) {
-    console.error(`${column} claim failed for`, orderId, claimErr);
-    // L-7: the route still 200s, so no redelivery will retry this — without an
-    // alert the email is silently lost.
-    Sentry.captureMessage('email_claim_failed', {
-      level: 'error',
-      extra: { order_id: orderId, column, error: claimErr.message },
-    });
-    return;
-  }
-  if (!claimed || claimed.length === 0) return;
-
   let sent = false;
   for (let attempt = 0; attempt < 3 && !sent; attempt++) {
     try {
@@ -90,7 +72,7 @@ async function sendEmailOnceWithClaim(
       if (attempt === 2) {
         console.error(`${column} email send failed for`, orderId, err);
         // The route still 200s (Stripe won't redeliver a delivered event), so
-        // without an alert the released claim waits for a replay nobody knows
+        // without an alert the unsent email waits for a replay nobody knows
         // to perform.
         Sentry.captureException(err);
       } else {
@@ -98,23 +80,20 @@ async function sendEmailOnceWithClaim(
       }
     }
   }
-  if (!sent) {
-    // If this release itself fails, the claim sticks — logged, and then only
-    // a manual column reset re-enables the send.
-    const { error: releaseErr } = await supabase
-      .from('orders')
-      .update({ [column]: null })
-      .eq('id', orderId)
-      .eq(column, claimAt);
-    if (releaseErr) {
-      console.error(`${column} claim release failed for`, orderId, releaseErr);
-      // L-7: a stuck claim blocks every future retry until a manual column
-      // reset — the operator must know which order to reset.
-      Sentry.captureMessage('email_claim_release_failed', {
-        level: 'error',
-        extra: { order_id: orderId, column, error: releaseErr.message },
-      });
-    }
+  if (!sent) return;
+  const { error: stampErr } = await supabase
+    .from('orders')
+    .update({ [column]: new Date().toISOString() })
+    .eq('id', orderId)
+    .is(column, null);
+  if (stampErr) {
+    // The email went out; only the marker is missing, so a replay would resend
+    // (deduplicated by the Idempotency-Key within 24 h).
+    console.error(`${column} stamp failed for`, orderId, stampErr);
+    Sentry.captureMessage('email_sent_stamp_failed', {
+      level: 'warning',
+      extra: { order_id: orderId, column, error: stampErr.message },
+    });
   }
 }
 
@@ -683,24 +662,24 @@ export async function POST(req: Request) {
           // Studio notification. Never throws — a lost studio email must not
           // skip the customer confirmation below; the operational label email
           // (InPost webhook) remains the backstop.
-          // M-27: the per-order Idempotency-Key makes the in-claim retries (and
-          // a post-release redelivery within Resend's 24 h window) single-send
+          // M-27: the per-order Idempotency-Key makes the local retries (and a
+          // redelivery before the stamp, within Resend's 24 h window) single-send
           // even when a timed-out request was actually accepted. Residual: a
           // redelivery >24 h after an accepted-but-timed-out send can still
           // duplicate — accepted, see the Plan 06 PR / runbook note.
           if (!orderRowTyped.studio_email_sent_at) {
-            await sendEmailOnceWithClaim(supabase, orderId, 'studio_email_sent_at', () =>
+            await sendEmailOnce(supabase, orderId, 'studio_email_sent_at', () =>
               emailNewOrderToStudio({ ...notifyOrder, idempotencyKey: `studio-new-order/${orderId}` }),
             );
           }
 
-          // Customer order confirmation — same claim-once semantics. Skipped
+          // Customer order confirmation — same send-then-stamp semantics. Skipped
           // for gift-card orders: fulfilGiftCard sends its own dedicated
           // "here's your code" email instead, and the two would be redundant
           // (worse: the standard copy talks about shipping/production, which
           // makes no sense for a gift card).
           if (orderRowTyped.email && !orderRowTyped.confirmation_email_sent_at && !isGiftCardOrder) {
-            await sendEmailOnceWithClaim(supabase, orderId, 'confirmation_email_sent_at', () =>
+            await sendEmailOnce(supabase, orderId, 'confirmation_email_sent_at', () =>
               emailOrderConfirmationToCustomer({
                 order: {
                   id: orderId,
