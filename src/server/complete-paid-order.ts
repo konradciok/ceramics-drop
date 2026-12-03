@@ -6,6 +6,7 @@ import { emailNewOrderToStudio, emailOrderConfirmationToCustomer, type NewOrderE
 import { issueBalanceGiftCard } from './issue-balance-gift-card';
 import { sendPurchasedEvent } from '@/lib/resend-events';
 import { subscribeNewsletterContact } from '@/lib/newsletter';
+import { captureWorkerAlert, serializeError } from '@/lib/worker-sentry';
 
 export type PaidOrderDeps = { supabase: SupabaseClient; stripe: Stripe; env: CloudflareEnv; ctx: ExecutionContext };
 
@@ -35,7 +36,13 @@ export async function completePaidOrder(orderId: string, deps: PaidOrderDeps): P
       const shipment = await createShipmentForOrder({ supabase, carriers: carriersFromEnv(env, supabase) }, orderId);
       if (shipment.status !== 200) throw new Error('Paid order shipment requires retry');
     }
-    await sendPurchasedEvent({ orderId, email: order.email, env });
+    // Best-effort, as on the cash path (webhook markPaid): a Resend Events outage
+    // must not hold back the gift-card code or the order emails below.
+    try {
+      await sendPurchasedEvent({ orderId, email: order.email, env });
+    } catch (eventError) {
+      await captureWorkerAlert(env, { message: 'paid_order_purchased_event_failed', level: 'error', extra: { orderId, error: serializeError(eventError) } });
+    }
     // Provider idempotency keys cover accepted-but-timed-out sends. Persist
     // each successful step separately so a later step's retry skips it.
     if (!order.confirmation_email_sent_at && order.email) {
