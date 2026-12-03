@@ -35,7 +35,8 @@ function fixture() {
     return node;
   };
   const supabase = { from };
-  return { order, supabase, deps: { supabase, stripe: {}, env: {}, ctx: {} } as never };
+  const ctx = { waitUntil: vi.fn() };
+  return { order, supabase, ctx, deps: { supabase, stripe: {}, env: {}, ctx } as never };
 }
 
 describe('paid-order recovery', () => {
@@ -61,6 +62,8 @@ describe('paid-order recovery', () => {
     expect(effects.studio).toHaveBeenCalledOnce();
     expect(f.order.paid_processing_completed_at).not.toBeNull();
     expect(effects.alert).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ message: 'paid_order_purchased_event_failed' }));
+    // Sent in the background: the emails never wait on Sentry.
+    expect(f.ctx.waitUntil).toHaveBeenCalledWith(effects.alert.mock.results[0].value);
   });
   it('retries a failed studio email without resending the customer confirmation', async () => {
     const f = fixture(); effects.studio.mockRejectedValueOnce(new Error('mail unavailable'));

@@ -37,11 +37,12 @@ export async function completePaidOrder(orderId: string, deps: PaidOrderDeps): P
       if (shipment.status !== 200) throw new Error('Paid order shipment requires retry');
     }
     // Best-effort, as on the cash path (webhook markPaid): a Resend Events outage
-    // must not hold back the gift-card code or the order emails below.
+    // must not hold back the gift-card code or the order emails below, so the
+    // alert goes out in the background (captureWorkerAlert never rejects).
     try {
       await sendPurchasedEvent({ orderId, email: order.email, env });
     } catch (eventError) {
-      await captureWorkerAlert(env, { message: 'paid_order_purchased_event_failed', level: 'error', extra: { orderId, error: serializeError(eventError) } });
+      deps.ctx.waitUntil(captureWorkerAlert(env, { message: 'paid_order_purchased_event_failed', level: 'error', extra: { orderId, error: serializeError(eventError) } }));
     }
     // Provider idempotency keys cover accepted-but-timed-out sends. Persist
     // each successful step separately so a later step's retry skips it.
