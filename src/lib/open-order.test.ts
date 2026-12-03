@@ -21,13 +21,12 @@ describe('open-order', () => {
     expect(readOpenOrder()).toBeNull();
   });
 
-  it('a held attempt counts only for its own attempt and only until the hold lapses', () => {
+  it('a held attempt counts only until the hold lapses', () => {
     rememberHeldAttempt({ attemptId: 'a1', ids: ['k01'], until: 2_000 });
-    expect(readHeldAttempt('a1', 1_000)?.ids).toEqual(['k01']);
-    expect(readHeldAttempt('a2', 1_000)).toBeNull();
-    expect(readHeldAttempt('a1', 2_000)).toBeNull();
+    expect(readHeldAttempt(1_000)).toEqual({ attemptId: 'a1', ids: ['k01'], until: 2_000 });
+    expect(readHeldAttempt(2_000)).toBeNull();
     forgetHeldAttempt();
-    expect(readHeldAttempt('a1', 1_000)).toBeNull();
+    expect(readHeldAttempt(1_000)).toBeNull();
   });
 
   it('a storage that throws never breaks the caller', () => {

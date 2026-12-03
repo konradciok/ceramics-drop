@@ -176,6 +176,12 @@ const OPT_IN_KEY = 'acc_checkout_optin_v1';
 
 function readOrCreateAttemptId(): string {
   if (typeof window === 'undefined') return '';
+  // This tab's live hold keeps its attempt even if another tab rotated the shared id.
+  const held = readHeldAttempt();
+  if (held) {
+    localStorage.setItem(ATTEMPT_ID_KEY, held.attemptId);
+    return held.attemptId;
+  }
   const saved = localStorage.getItem(ATTEMPT_ID_KEY);
   if (saved) return saved;
   const id = crypto.randomUUID();
@@ -382,7 +388,7 @@ export function CartView({
     typeof window !== 'undefined' && saleToken === null && readOpenOrder() ? 'pending' : 'none',
   );
   const [heldIds, setHeldIds] = useState<Set<string>>(() =>
-    new Set(typeof window !== 'undefined' && saleToken === null ? readHeldAttempt(attemptId)?.ids : []),
+    new Set(typeof window !== 'undefined' && saleToken === null && readHeldAttempt()?.attemptId === attemptId ? readHeldAttempt()?.ids : []),
   );
   const reclaimRun = useRef<Promise<boolean> | null>(null);
   function holdPieces(ids: string[]) {
@@ -404,6 +410,10 @@ export function CartView({
     // (`reclaim` is already 'pending' from mount, or 'failed' on a retry:
     // either way nothing is pruned until this settles.)
     heldUnsentAttempt.current = attemptId;
+    // Sent before under this attempt: its answer may have been lost after the
+    // hold moved, and a resend then reads order_not_pending.
+    const sentBefore = openOrder.sentTo === attemptId;
+    rememberOpenOrder({ ...openOrder, sentTo: attemptId });
     reclaimRun.current ??= fetch('/api/checkout/edit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -417,6 +427,12 @@ export function CartView({
             checkoutResumedAfterEdit.current = true;
             holdPieces(openOrder.ids);
           } else heldUnsentAttempt.current = null;
+          return true;
+        }
+        if (data.error === 'order_not_pending' && sentBefore) {
+          // Most likely our own earlier transfer: keep its pieces (unless sold).
+          forgetOpenOrder();
+          holdPieces(openOrder.ids);
           return true;
         }
         // Definitive: not this buyer's order, or nothing left to pay on it.
@@ -1002,8 +1018,11 @@ export function CartView({
         body: JSON.stringify({ orderId: sentOrderId, clientSecret, nextAttemptId: attemptId }),
       });
       if (res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { transferred?: number };
         forgetOpenOrder();
-        holdPieces(lines.map((l) => l.id));
+        // Only a live transfer is a hold (none moved: it had lapsed).
+        if ((data.transferred ?? 0) > 0) holdPieces(lines.map((l) => l.id));
+        else heldUnsentAttempt.current = attemptId;
         checkoutResumedAfterEdit.current = true;
         pushDataLayer(buildEngagementEvent('checkout_edit_delivery', { page: 'cart' }));
         backToForm();
@@ -1100,7 +1119,7 @@ export function CartView({
     setCheckoutError(null);
     // A redirect payment's hold must be this attempt's before it is sent, or
     // the POST 409s against the buyer's own pieces and drops them.
-    if (!privateSale && !giftCard && reclaim !== 'none' && !(await reclaimHold())) {
+    if (!privateSale && reclaim !== 'none' && !(await reclaimHold())) {
       setCheckoutError(t('cart.editFailed'));
       setSubmitting(false);
       return;

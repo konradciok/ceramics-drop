@@ -213,6 +213,30 @@ test.describe('back from a redirect payment, unpaid @ci', () => {
     expect(checkouts[1].attemptId).toBe(edits[1].nextAttemptId);
   });
 
+  test('a reclaim whose answer was lost keeps the pieces when the resend finds the order already retired', async ({ page }) => {
+    let calls = 0;
+    const { edits } = await backFromBank(page, () => {
+      calls += 1;
+      // The first transfer went through but its answer never arrived.
+      return calls === 1 ? { status: 503, body: {} } : { status: 409, body: { error: 'order_not_pending' } };
+    });
+    await reloadSettled(page);
+    expect(edits).toHaveLength(2);
+    expect(edits[1].nextAttemptId).toBe(edits[0].nextAttemptId);
+    await expect(page.locator(sel.cartLine)).toHaveCount(1);
+  });
+
+  test('a live hold keeps its attempt even when another tab rotated the shared id', async ({ page }) => {
+    const { checkouts, edits } = await backFromBank(page, () => ({ status: 200, body: { ok: true, transferred: 1 } }));
+    await page.evaluate(() => localStorage.setItem('acc_checkout_attempt_v1', crypto.randomUUID()));
+    await reloadSettled(page);
+    await expect(page.locator(sel.cartLine)).toHaveCount(1);
+    expect(await page.evaluate(() => localStorage.getItem('acc_checkout_attempt_v1'))).toBe(edits[0].nextAttemptId);
+    await payAgain(page);
+    await expect(page.getByTestId('delivery-recap')).toBeVisible();
+    expect(checkouts[1].attemptId).toBe(edits[0].nextAttemptId);
+  });
+
   test('a lapsed hold (nothing transferred) is not exempt: the taken piece is pruned', async ({ page }) => {
     await backFromBank(page, () => ({ status: 200, body: { ok: true, transferred: 0 } }));
     await expect(page.locator(sel.cartLine)).toHaveCount(0);

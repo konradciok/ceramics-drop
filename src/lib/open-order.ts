@@ -19,7 +19,8 @@ const HELD_ATTEMPT_KEY = 'acc_held_attempt_v1';
 /** The same 15 minutes as a checkout's hold (RESERVE_TTL_SECS). */
 export const HOLD_TTL_MS = 900_000;
 
-export type OpenOrder = { orderId: string; clientSecret: string; ids: string[] };
+/** `sentTo`: the attempt a reclaim was already sent for (its answer may have been lost). */
+export type OpenOrder = { orderId: string; clientSecret: string; ids: string[]; sentTo?: string };
 export type HeldAttempt = { attemptId: string; ids: string[]; until: number };
 
 function write(key: string, value: unknown): void {
@@ -46,16 +47,19 @@ export const forgetOpenOrder = () => forget(OPEN_ORDER_KEY);
 export function readOpenOrder(): OpenOrder | null {
   const v = read(OPEN_ORDER_KEY);
   return v && typeof v.orderId === 'string' && typeof v.clientSecret === 'string' && isIds(v.ids)
-    ? { orderId: v.orderId, clientSecret: v.clientSecret, ids: v.ids }
+    ? { orderId: v.orderId, clientSecret: v.clientSecret, ids: v.ids, ...(typeof v.sentTo === 'string' ? { sentTo: v.sentTo } : {}) }
     : null;
 }
 
 export const rememberHeldAttempt = (held: HeldAttempt) => write(HELD_ATTEMPT_KEY, held);
 export const forgetHeldAttempt = () => forget(HELD_ATTEMPT_KEY);
-/** The live hold of `attemptId`, or null (none, another attempt's, or lapsed). */
-export function readHeldAttempt(attemptId: string, now = Date.now()): HeldAttempt | null {
+/**
+ * This tab's live hold, or null (none, or lapsed). Its attempt id wins over
+ * the shared one in localStorage, which another tab may have rotated.
+ */
+export function readHeldAttempt(now = Date.now()): HeldAttempt | null {
   const v = read(HELD_ATTEMPT_KEY);
-  return v && v.attemptId === attemptId && isIds(v.ids) && typeof v.until === 'number' && v.until > now
-    ? { attemptId, ids: v.ids, until: v.until }
+  return v && typeof v.attemptId === 'string' && isIds(v.ids) && typeof v.until === 'number' && v.until > now
+    ? { attemptId: v.attemptId, ids: v.ids, until: v.until }
     : null;
 }
