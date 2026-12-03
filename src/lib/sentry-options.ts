@@ -16,7 +16,12 @@ const sendAllowed = !isDev || process.env.NEXT_PUBLIC_SENTRY_SEND_IN_DEV === '1'
 /** The event type Sentry hands `beforeSend` — derived so we never guess the export name. */
 type SentryEvent = Parameters<NonNullable<NodeOptions['beforeSend']>>[0];
 
-const SCRUB_HEADERS = new Set(['cookie', 'authorization', 'x-forwarded-for']);
+// worker.ts forwards every header to Next, so on /admin the Cloudflare Access
+// JWT reaches captured request data; a leaked one replays as an admin login.
+const SCRUB_HEADERS = new Set([
+  'cookie', 'authorization', 'x-forwarded-for',
+  'cf-access-jwt-assertion', 'cf-access-token', 'cf-access-authenticated-user-email', 'x-admin-actor-email',
+]);
 const MAX_EXTRA_STRING = 2_000;
 
 /**
