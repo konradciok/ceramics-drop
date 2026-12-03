@@ -1,8 +1,10 @@
 -- pgTAP tests for 20261203120000_settle_gift_card_sells_only_line_items.sql
--- and 20261203120100_balance_release_cast_piece_status.sql:
+-- and 20261203120100_balance_release_cast_piece_status.sql
+-- and 20261203120200_prepare_balance_order_trims_hold.sql:
 -- a gift-card payment sells only the order's ceramic line items; anything
 -- else still held under the order goes back on sale; an aborted or refunded
--- gift-card order releases its pieces. Run locally with:
+-- gift-card order releases its pieces; prepare_balance_order trims the hold
+-- to the order. Run locally with:
 --   supabase test db
 -- Every assertion runs inside the BEGIN/ROLLBACK below, so no fixture data
 -- persists. Synthetic `tap_sg_*` ids keep fixtures clear of real stock.
@@ -10,7 +12,7 @@
 begin;
 set local search_path to extensions, public, pg_temp;
 
-select plan(11);
+select plan(13);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 -- A paid gift-card purchase issues a 400 zł card.
@@ -116,6 +118,33 @@ select is(
   (select balance from gift_cards where code = 'TAP-SG-CARD'),
   15000,
   'the card is debited for the four settled orders only'
+);
+
+-- ── prepare_balance_order trims the hold to the order ──────────────────────
+-- After a payment-step edit attempt Q holds q1 and q2; the cart now has q1 only.
+insert into piece_state (product_id, status, reserved_until, order_id) values
+  ('tap_sg_q1', 'reserved', now() + interval '15 minutes', '5a000000-0000-4000-8000-00000000001a'),
+  ('tap_sg_q2', 'reserved', now() + interval '15 minutes', '5a000000-0000-4000-8000-00000000001a');
+select prepare_balance_order(
+  jsonb_build_object(
+    'id', '5a000000-0000-4000-8000-00000000001a',
+    'currency', 'pln', 'subtotal', 5000, 'shipping', 0, 'total', 5000,
+    'shipping_method', 'paczkomat', 'delivery_method', 'paczkomat', 'fulfilment_type', 'inpost',
+    'email', 'tap_sg@example.invalid', 'receiver_first_name', 'Tap', 'receiver_last_name', 'Sg',
+    'receiver_phone', '+48600000000', 'inpost_target_point', 'KRA010', 'locale', 'pl'
+  ),
+  '[{"product_id": "tap_sg_q1", "unit_price": 5000, "variant": null}]'::jsonb,
+  'TAP-SG-CARD', repeat('c', 64), 50
+);
+select is(
+  (select status::text || ':' || order_id::text from piece_state where product_id = 'tap_sg_q1'),
+  'reserved:5a000000-0000-4000-8000-00000000001a',
+  'prepare: the cart''s piece stays held'
+);
+select is(
+  (select status::text || ':' || coalesce(order_id::text, 'none') from piece_state where product_id = 'tap_sg_q2'),
+  'available:none',
+  'prepare: a held piece the cart dropped goes back on sale'
 );
 
 select * from finish();

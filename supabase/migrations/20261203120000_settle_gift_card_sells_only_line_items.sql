@@ -6,7 +6,7 @@
 
 create or replace function settle_gift_card(p_order_id uuid,p_payment_intent_id text,p_cash_received integer)
 returns integer language plpgsql security definer set search_path=public,pg_temp as $$
-declare o orders; h gift_card_holds; c gift_cards;
+declare o orders; h gift_card_holds; c gift_cards; extra text[];
 begin
   select * into o from orders where id=p_order_id for update;
   if not found then raise exception 'order_not_found'; end if;
@@ -38,9 +38,18 @@ begin
     update piece_state set status='sold',reserved_until=null
       where order_id=o.id and status='reserved'
         and product_id in (select product_id from order_items where order_id=o.id and variant is null);
-    update piece_state set status=(case when o.private_sale_id is null then 'available' else 'sold' end)::piece_status,
-      reserved_until=null,order_id=null
-      where order_id=o.id and status='reserved';
+    with released as (
+      update piece_state set status=(case when o.private_sale_id is null then 'available' else 'sold' end)::piece_status,
+        reserved_until=null,order_id=null
+        where order_id=o.id and status='reserved'
+        returning product_id)
+    select array_agg(product_id) into extra from released;
+    -- markPaid reports this to Sentry (markpaid_released_unpaid_hold); here the
+    -- Postgres log is the record. prepare_balance_order now trims the hold, so
+    -- this should not fire.
+    if cardinality(extra)>0 then
+      raise warning 'settle_gift_card_released_unpaid_hold order=% pieces=%',o.id,extra;
+    end if;
   else
     update piece_state set status='sold',reserved_until=null where order_id=o.id and status='reserved';
   end if;
