@@ -610,6 +610,8 @@ function makeSucceededSupabase(opts: {
   markerClaim?: QueryResult;
   /** M-5: result of the `{ status: 'failed', refund_pending_at: null }` CAS. */
   doublePaidCas?: QueryResult;
+  /** Result of the under-fulfilment `paid → failed` UPDATE. Defaults to success. */
+  failedUpdate?: QueryResult;
   soldCount?: QueryResult;
   ceramicCount?: QueryResult;
   variantRows?: QueryResult;
@@ -682,7 +684,7 @@ function makeSucceededSupabase(opts: {
             }
             if (payload.status === 'failed') {
               seq.push('failed_cas');
-              return proxyChain({ data: null, error: null }, (method, args) => {
+              return proxyChain(opts.failedUpdate ?? { data: null, error: null }, (method, args) => {
                 if (method === 'eq') failedUpdateEqArgs.push(args);
               });
             }
@@ -1427,6 +1429,27 @@ describe('webhook markPaid under-fulfillment failed-write CAS guard (F10)', () =
 
     expect(res.status).toBe(200);
     expect(failedUpdateEqArgs).toContainEqual(['status', 'paid']);
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('throws (5xx → Stripe retry) when the failed-status UPDATE errors, so the still-paid order is never shipped or reported', async () => {
+    vi.mocked(createOrderShipment).mockClear();
+    vi.mocked(sendPurchaseConversions).mockClear();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { supabase } = makeSucceededSupabase({
+      casUpdate: { data: [{ id: 'o1', private_sale_id: null }], error: null },
+      failedUpdate: { data: null, error: { code: 'XX000', message: 'db down' } },
+      // The flip failed, so the order still reads `paid` downstream.
+      shipmentLookup: { data: { id: 'o1', status: 'paid' }, error: null },
+      soldCount: { count: 0, error: null },
+      ceramicCount: { count: 1, error: null }, // under-fulfilled → refund path
+      variantRows: { data: [{ variant: null }], error: null },
+    });
+    supabaseImpl = supabase;
+
+    await expect(POST(succeededEventRequest())).rejects.toThrow(/under-fulfilment failed-status update failed: db down/);
+    expect(createOrderShipment).not.toHaveBeenCalled();
+    expect(sendPurchaseConversions).not.toHaveBeenCalled();
     consoleErrorSpy.mockRestore();
   });
 
