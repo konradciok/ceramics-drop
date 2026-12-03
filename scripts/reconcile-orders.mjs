@@ -471,7 +471,14 @@ function dryLog(msg) {
 // Resend helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-async function resendPost(body, apiKey) {
+/**
+ * `idempotencyKey` must match the webhook's key for the same email
+ * (src/app/api/stripe/webhook/route.ts), so a send the webhook already got
+ * accepted within the last 24 h is not delivered twice. A 409 here means the
+ * key was already used with a different body: the email went out — check
+ * Resend's log and stamp the order by hand instead of retrying.
+ */
+async function resendPost(body, apiKey, idempotencyKey) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   let res;
@@ -482,6 +489,7 @@ async function resendPost(body, apiKey) {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
       body: JSON.stringify(body),
     });
@@ -609,6 +617,23 @@ async function runEmails(orders, { dryRun, verbose, env, supabase }) {
       warn(`${tag} skip — no customer email on record`);
       continue;
     }
+    // The webhook records Resend's id as soon as Resend accepts the send and
+    // stamps confirmation_email_sent_at after it. An id with no stamp is an
+    // accepted email whose stamp failed: repair the marker, never resend.
+    if (order.resend_email_id) {
+      if (dryRun) {
+        dryLog(`${tag} WOULD stamp confirmation_email_sent_at (already accepted by Resend as ${order.resend_email_id})`);
+        continue;
+      }
+      const { error: stampErr } = await supabase
+        .from('orders')
+        .update({ confirmation_email_sent_at: new Date().toISOString() })
+        .eq('id', order.id)
+        .is('confirmation_email_sent_at', null);
+      if (stampErr) err(`${tag} stamp repair failed: ${stampErr.message}`);
+      else ok(`${tag} already sent (Resend ${order.resend_email_id}) — stamped confirmation_email_sent_at, no resend`);
+      continue;
+    }
 
     const locale = resolveLocale(order.locale ?? 'pl');
     const t = I18N_ORDER_CONFIRMATION[locale];
@@ -631,6 +656,7 @@ async function runEmails(orders, { dryRun, verbose, env, supabase }) {
           html: emailShellHtml(mainContent),
         },
         env.RESEND_API_KEY,
+        `order-confirmation/${order.id}`,
       );
 
       // Stamp the DB. The .is() guard makes this a conditional claim: if a
@@ -710,6 +736,7 @@ async function runStudio(orders, { dryRun, forceStudio, explicitIds, env, supaba
           html,
         },
         env.RESEND_API_KEY,
+        `studio-new-order/${order.id}`,
       );
       ok(`${tag} sent studio new-order email to ${env.STUDIO_NOTIFY_EMAIL} (${items.length} item(s))`);
     } catch (e) {
@@ -889,7 +916,7 @@ async function runLabels(orders, { dryRun, env, supabase }) {
 async function discoverEmails(supabase) {
   const { data, error } = await supabase
     .from('orders')
-    .select('id, email, receiver_first_name, locale, confirmation_email_sent_at, delivery_method, delivery_country, delivery_point, inpost_target_point')
+    .select('id, email, receiver_first_name, locale, confirmation_email_sent_at, resend_email_id, delivery_method, delivery_country, delivery_point, inpost_target_point')
     .eq('status', 'paid')
     .is('confirmation_email_sent_at', null);
   if (error) throw new Error(`discover --emails: ${error.message}`);

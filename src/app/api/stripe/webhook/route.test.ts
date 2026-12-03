@@ -1865,7 +1865,7 @@ describe('webhook email idempotency on retry (F1)', () => {
     expect(confirmClaimWrites).toHaveLength(1);
   });
 
-  it('leaves *_sent_at NULL when all 3 send attempts fail, so a replay can retry', async () => {
+  it('leaves *_sent_at NULL when all 3 send attempts fail; a Stripe resend is deduped, so recovery is the per-order reconcile', async () => {
     vi.mocked(emailNewOrderToStudio).mockRejectedValue(new Error('resend down'));
     vi.mocked(emailOrderConfirmationToCustomer).mockRejectedValue(new Error('resend down'));
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -1878,6 +1878,9 @@ describe('webhook email idempotency on retry (F1)', () => {
       emailOrderSelect: { data: unclaimedOrderRow, error: null },
       studioClaim: { data: [{ id: 'o1' }], error: null },
       confirmClaim: { data: [{ id: 'o1' }], error: null },
+      // The first delivery inserts its ledger row and marks it done; the
+      // second delivery's lookup then finds it.
+      webhookEvents: { seenAfterInsert: { data: { id: 'we_1', status: 'done', processing_started_at: null }, error: null } },
     });
     supabaseImpl = supabase;
 
@@ -1896,6 +1899,16 @@ describe('webhook email idempotency on retry (F1)', () => {
     expect(res.status).toBe(200);
     expect(studioClaimWrites).toHaveLength(0);
     expect(confirmClaimWrites).toHaveLength(0);
+    expect(emailNewOrderToStudio).toHaveBeenCalledTimes(3);
+    expect(emailOrderConfirmationToCustomer).toHaveBeenCalledTimes(3);
+    expect(Sentry.captureException).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      extra: expect.objectContaining({ recovery: 'node scripts/reconcile-orders.mjs --emails o1' }),
+    }));
+
+    // An operator's Workbench "Resend" of the same event is deduped: no email
+    // goes out, which is why the alert names the reconcile command instead.
+    const replay = await POST(succeededEventRequest());
+    expect(((await replay.json()) as { deduped?: boolean }).deduped).toBe(true);
     expect(emailNewOrderToStudio).toHaveBeenCalledTimes(3);
     expect(emailOrderConfirmationToCustomer).toHaveBeenCalledTimes(3);
     consoleErrorSpy.mockRestore();

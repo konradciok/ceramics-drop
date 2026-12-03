@@ -31,6 +31,14 @@ alert, check Resend's delivery log before replaying an event older than 24 h, or
 email goes out twice), InPost shipment is guarded by `inpost_shipment_id`, private-sale consumption by
 `consumed_at IS NULL`, and conversions dedupe on `purchase-<pi>`.
 
+A resend only re-runs an event whose delivery **failed**. An event that already
+completed is deduped (`deduped: true`) and runs nothing, so it cannot recover an
+email that failed inside a successful delivery: the Sentry alert carries a
+`recovery` command — `node scripts/reconcile-orders.mjs --emails <id>` (customer)
+or `--studio <id>` (studio). Both send with the webhook's Idempotency-Key, and
+`--emails` only stamps the marker when `resend_email_id` shows Resend already
+accepted the confirmation.
+
 **Resending** `charge.refunded` **/** `charge.dispute.closed` **is safe.** The release
 converges regardless of order and resumes a partially-completed release
 (pieces still `sold`/`reserved` on a `refunded` order are finished on replay);

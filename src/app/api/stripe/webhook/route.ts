@@ -35,8 +35,11 @@ const PGRST_NO_ROWS = 'PGRST116';
  * Idempotency-Key, which absorbs that duplicate within 24 h. (The old
  * claim-before-send order lost the email for good in that window.) Concurrent
  * deliveries of one event are already serialized by the webhook_events ledger.
- * The send gets 3 bounded attempts; on final failure the column stays NULL for
- * a replay. Best-effort: never throws (a lost email must not block fulfillment).
+ * The send gets 3 bounded attempts; on final failure the column stays NULL and
+ * the alert names the recovery. A Stripe resend does NOT recover it: the route
+ * still 200s, the ledger marks the event done, and a resend is deduped. Recover
+ * per order with `node scripts/reconcile-orders.mjs --emails <id>` (customer) or
+ * `--studio <id>`. Best-effort: never throws (a lost email must not block fulfillment).
  */
 async function sendEmailOnce(
   supabase: ReturnType<typeof getSupabaseAdmin>,
@@ -71,10 +74,15 @@ async function sendEmailOnce(
     } catch (err) {
       if (attempt === 2) {
         console.error(`${column} email send failed for`, orderId, err);
-        // The route still 200s (Stripe won't redeliver a delivered event), so
-        // without an alert the unsent email waits for a replay nobody knows
-        // to perform.
-        Sentry.captureException(err);
+        // The route still 200s and the event is marked done, so a Stripe resend
+        // is deduped: only the per-order reconcile command recovers this email.
+        Sentry.captureException(err, {
+          extra: {
+            order_id: orderId,
+            column,
+            recovery: `node scripts/reconcile-orders.mjs ${column === 'studio_email_sent_at' ? '--studio' : '--emails'} ${orderId}`,
+          },
+        });
       } else {
         await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
       }
