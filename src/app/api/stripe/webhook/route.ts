@@ -613,7 +613,10 @@ export async function POST(req: Request) {
         if (releaseErr) throw new Error(`markPaid under-fulfilment release failed: ${releaseErr.message}`);
         // CAS-guarded: if a fast `charge.refunded` already ran releaseSale
         // (paid→refunded) first, this must not overwrite `refunded` with `failed`.
-        await supabase.from('orders').update({ status: 'failed' }).eq('id', orderId).eq('status', 'paid');
+        // Throw on error: a swallowed failure leaves the refunded order `paid`, and
+        // this same delivery would then ship it. The redelivery resumes idempotently.
+        const { error: failErr } = await supabase.from('orders').update({ status: 'failed' }).eq('id', orderId).eq('status', 'paid');
+        if (failErr) throw new Error(`markPaid under-fulfilment failed-status update failed: ${failErr.message}`);
         // A restore that committed between the release and the flip read
         // `paid` and moved its hold back: sweep once more. Any later restore
         // sees the order dead and frees the pieces itself
