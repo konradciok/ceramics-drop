@@ -29,8 +29,12 @@
  * Authorisation is possession of the PaymentIntent's client_secret, which only
  * the buyer's browser holds (the same secret that lets it pay).
  *
- * v1 scope: plain cash orders. A gift-card (balance) order or a private-sale
- * order answers `edit_unsupported`; the cart does not offer the button there.
+ * Scope: cash and gift-card (balance) orders. For a balance order `finalize`
+ * aborts it instead of expiring it, which also gives the card's held amount
+ * back at once rather than after the hour-old sweep. The cart uses this after
+ * a reload or a redirect payment that came back unpaid (src/lib/open-order.ts);
+ * its "Zmień" button stays cash-only. A private-sale order answers
+ * `edit_unsupported`.
  */
 import { timingSafeEqual } from '@/lib/timing-safe-equal';
 import { isUuid } from '@/lib/uuid';
@@ -62,7 +66,7 @@ export type CheckoutEditDeps = {
   /** The undo: moves the hold from the unsent attempt id back to the order (restore_transferred_reservation). */
   restoreHold: (attemptId: string, orderId: string) => Promise<number>;
   cancelIntent: (paymentIntentId: string) => Promise<CancelOutcome>;
-  /** Expire the old order (fenced to the lease) and release its promo redemption. */
+  /** Expire the old order (fenced to the lease) and release its promo redemption; a balance order is aborted (card hold released). */
   finalize: (order: EditableOrder, claimToken: string) => Promise<void>;
   log: (event: string, meta: Record<string, unknown>) => void;
 };
@@ -105,7 +109,7 @@ export async function editCheckout(raw: unknown, deps: CheckoutEditDeps): Promis
     return fail(403, 'forbidden');
   }
 
-  if (order.gift_card_id || order.private_sale_id) return fail(409, 'edit_unsupported');
+  if (order.private_sale_id) return fail(409, 'edit_unsupported');
   if (order.status !== 'pending' || intent.status === 'canceled') return fail(409, 'order_not_pending');
   // Only an intent nobody is paying: a confirm in flight (3DS, BLIK, a card
   // on its way to succeeded) must finish — retiring the attempt under it

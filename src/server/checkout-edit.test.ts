@@ -79,13 +79,18 @@ describe('editCheckout', () => {
     expect(await editCheckout(body, d)).toEqual({ status: 403, body: { error: 'forbidden' } });
   });
 
-  it.each([
-    ['a gift-card balance order', { gift_card_id: 'gc_1' }],
-    ['a private-sale order', { private_sale_id: 'ps_1' }],
-  ])('refuses %s (v1 scope)', async (_label, over) => {
-    const { d } = deps({ loadOrder: vi.fn(async () => order(over)) });
+  it('refuses a private-sale order', async () => {
+    const { d } = deps({ loadOrder: vi.fn(async () => order({ private_sale_id: 'ps_1' })) });
     expect(await editCheckout(body, d)).toEqual({ status: 409, body: { error: 'edit_unsupported' } });
     expect(d.claimLease).not.toHaveBeenCalled();
+  });
+
+  it('retires an unpaid gift-card balance order like a cash one: hold moved, intent cancelled, order finalized', async () => {
+    const { d } = deps({ loadOrder: vi.fn(async () => order({ gift_card_id: 'gc_1' })) });
+    expect((await editCheckout(body, d)).status).toBe(200);
+    expect(d.transferHold).toHaveBeenCalled();
+    expect(d.cancelIntent).toHaveBeenCalled();
+    expect(d.finalize).toHaveBeenCalledWith(expect.objectContaining({ gift_card_id: 'gc_1' }), expect.any(String));
   });
 
   it('refuses an order that is no longer pending', async () => {
