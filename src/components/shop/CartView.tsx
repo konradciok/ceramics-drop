@@ -5,7 +5,9 @@ import { useTranslations, useLocale } from 'next-intl';
 import { Elements } from '@stripe/react-stripe-js';
 import { getStripe, STRIPE_APPEARANCE } from '@/lib/stripe-client';
 import { useCart } from '@/store/cart';
-import { forgetOpenOrder, readOpenOrder, rememberOpenOrder } from '@/lib/open-order';
+import {
+  HOLD_TTL_MS, forgetHeldAttempt, forgetOpenOrder, readHeldAttempt, readOpenOrder, rememberHeldAttempt, rememberOpenOrder,
+} from '@/lib/open-order';
 import { CATEGORIES, registryProductById, isCategoryHidden, productDisplayName } from '@/lib/products';
 import type { CategorySlug, Product } from '@/lib/types';
 import type { CartLine } from '@/lib/cart-lines-server';
@@ -368,13 +370,71 @@ export function CartView({
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [inventoryReady, setInventoryReady] = useState(false);
   const [availableIds, setAvailableIds] = useState<Set<string> | null>(null);
+  const [soldIds, setSoldIds] = useState<Set<string>>(() => new Set());
   const [submitting, setSubmitting] = useState(false);
   const [attemptId, setAttemptId] = useState<string>(() => readOrCreateAttemptId());
-  // An unpaid order left by a redirect payment (see open-order.ts): null while its
-  // hold is being moved to this attempt, true once it is ours, false otherwise.
-  const [ownHold, setOwnHold] = useState<boolean | null>(() =>
-    typeof window !== 'undefined' && saleToken === null && readOpenOrder() ? null : false,
+  // This tab's hold across a remount (see open-order.ts). `reclaim`: an unpaid
+  // order's hold is being moved to this attempt ('pending'), or that could
+  // not be settled yet ('failed' — retried at checkout). While either lasts
+  // the pieces may still be the buyer's, so nothing is pruned. `heldIds`: the
+  // pieces this attempt holds, kept in the cart unless sold.
+  const [reclaim, setReclaim] = useState<'none' | 'pending' | 'failed'>(() =>
+    typeof window !== 'undefined' && saleToken === null && readOpenOrder() ? 'pending' : 'none',
   );
+  const [heldIds, setHeldIds] = useState<Set<string>>(() =>
+    new Set(typeof window !== 'undefined' && saleToken === null ? readHeldAttempt(attemptId)?.ids : []),
+  );
+  const reclaimRun = useRef<Promise<boolean> | null>(null);
+  function holdPieces(ids: string[]) {
+    heldUnsentAttempt.current = attemptId;
+    rememberHeldAttempt({ attemptId, ids, until: Date.now() + HOLD_TTL_MS });
+    setHeldIds(new Set(ids));
+  }
+  /**
+   * Moves an unpaid order's hold to this attempt (/api/checkout/edit). True
+   * once settled: moved, or nothing left to move. False on an ambiguous answer
+   * (Stripe or the server unreachable, the order busy): the record stays, so
+   * the checkout and the next mount try again under the same attempt.
+   */
+  function reclaimHold(): Promise<boolean> {
+    const openOrder = readOpenOrder();
+    if (!openOrder) return Promise.resolve(true);
+    // Guard the id first: the cart lines resolving would otherwise swap it
+    // before the transfer lands (see heldUnsentAttempt).
+    // (`reclaim` is already 'pending' from mount, or 'failed' on a retry:
+    // either way nothing is pruned until this settles.)
+    heldUnsentAttempt.current = attemptId;
+    reclaimRun.current ??= fetch('/api/checkout/edit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: openOrder.orderId, clientSecret: openOrder.clientSecret, nextAttemptId: attemptId }),
+    })
+      .then(async (r) => {
+        const data = (await r.json().catch(() => ({}))) as { error?: string; transferred?: number };
+        if (r.ok) {
+          forgetOpenOrder();
+          if ((data.transferred ?? 0) > 0) {
+            checkoutResumedAfterEdit.current = true;
+            holdPieces(openOrder.ids);
+          } else heldUnsentAttempt.current = null;
+          return true;
+        }
+        // Definitive: not this buyer's order, or nothing left to pay on it.
+        if (r.status === 400 || r.status === 403 || data.error === 'order_not_pending' || data.error === 'edit_unsupported') {
+          forgetOpenOrder();
+          heldUnsentAttempt.current = null;
+          return true;
+        }
+        return false;
+      })
+      .catch(() => false)
+      .then((settled) => {
+        reclaimRun.current = null;
+        setReclaim(settled ? 'none' : 'failed');
+        return settled;
+      });
+    return reclaimRun.current;
+  }
   // Opt-in already sent with this attemptId (null = nothing sent yet). While
   // set, the checkbox is locked to it — see readSentMarketingOptIn. Derived
   // per render: this page's own send wins, else the persisted one (read only
@@ -437,32 +497,17 @@ export function CartView({
         .finally(() => setPrivateSaleLoading(false));
       return;
     }
-    const openOrder = readOpenOrder();
-    if (openOrder) {
-      // Guard the id first: the cart lines resolving would otherwise swap it
-      // before the transfer lands (see heldUnsentAttempt).
-      heldUnsentAttempt.current = attemptId;
-      fetch('/api/checkout/edit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...openOrder, nextAttemptId: attemptId }),
-      })
-        .then((r) => {
-          // Any answer settles it: moved (200), or nothing left to move.
-          forgetOpenOrder();
-          if (r.ok) { checkoutResumedAfterEdit.current = true; setOwnHold(true); return; }
-          heldUnsentAttempt.current = null;
-          setOwnHold(false);
-        })
-        .catch(() => { heldUnsentAttempt.current = null; setOwnHold(false); });
-    }
+    // A hold this attempt already owns (a remount after a reclaim or "Zmień").
+    if (heldIds.size > 0) heldUnsentAttempt.current = attemptId;
+    void reclaimHold();
     // Fetch availability only — the prune-against-it effect below applies it
     // once the cart-lines DTO has resolved which ids are real ceramic lines
     // in the first place (see that effect's own comment for why).
     fetch('/api/inventory')
       .then((r) => { if (!r.ok) throw new Error('availability_unavailable'); return r.json(); })
-      .then(({ available }: { available: string[] }) => {
+      .then(({ available, sold }: { available: string[]; sold?: string[] }) => {
         if (!Array.isArray(available)) throw new Error('availability_unavailable');
+        setSoldIds(new Set(Array.isArray(sold) ? sold : []));
         setAvailableIds(new Set(available));
         setInventoryReady(true);
       })
@@ -480,15 +525,17 @@ export function CartView({
   // id here would silently drop it before the unavailable-line effect below
   // ever saw it in `allLines`, losing the buyer-visible notice that effect
   // exists to show.
-  // While a redirect payment's hold is being reclaimed, the pieces read as
-  // reserved (not available): wait, and once they are ours keep them — the
-  // checkout POST still reports any that are gone.
+  // The buyer's own hold reads as reserved (not available): wait while it is
+  // being reclaimed, then keep the pieces it covers unless they are sold —
+  // the checkout POST still reports any that are gone.
   useEffect(() => {
-    if (!availableIds || linesStatus !== 'ready' || ownHold !== false) return;
+    if (!availableIds || linesStatus !== 'ready' || reclaim !== 'none') return;
     allLines.forEach((l) => {
-      if (l.kind === 'ceramic' && !availableIds.has(l.id)) remove(l.id);
+      if (l.kind !== 'ceramic' || availableIds.has(l.id)) return;
+      if (heldIds.has(l.id) && !soldIds.has(l.id)) return;
+      remove(l.id);
     });
-  }, [availableIds, allLines, linesStatus, remove, ownHold]);
+  }, [availableIds, soldIds, heldIds, allLines, linesStatus, remove, reclaim]);
 
   // Auto-remove any cart id the server-side resolver could not resolve
   // (unknown, withdrawn, malformed token) with a one-time visible notice —
@@ -956,7 +1003,7 @@ export function CartView({
       });
       if (res.ok) {
         forgetOpenOrder();
-        heldUnsentAttempt.current = attemptId;
+        holdPieces(lines.map((l) => l.id));
         checkoutResumedAfterEdit.current = true;
         pushDataLayer(buildEngagementEvent('checkout_edit_delivery', { page: 'cart' }));
         backToForm();
@@ -1051,6 +1098,13 @@ export function CartView({
     if (lines.length === 0 || submitting || !deliveryReady || !linesSettled) return;
     setSubmitting(true);
     setCheckoutError(null);
+    // A redirect payment's hold must be this attempt's before it is sent, or
+    // the POST 409s against the buyer's own pieces and drops them.
+    if (!privateSale && !giftCard && reclaim !== 'none' && !(await reclaimHold())) {
+      setCheckoutError(t('cart.editFailed'));
+      setSubmitting(false);
+      return;
+    }
     forgetRememberedCheckout();
     // Freeze the opt-in for this attemptId BEFORE any await (a retry replays
     // the stored order). Storage is read at send time, not from the last
@@ -1265,7 +1319,8 @@ export function CartView({
       // A later, separate purchase must never reuse this attemptId.
       if (!giftCard) {
         setSentOrderId(attemptId);
-        if (!privateSale) rememberOpenOrder({ orderId: attemptId, clientSecret: client_secret });
+        if (!privateSale) rememberOpenOrder({ orderId: attemptId, clientSecret: client_secret, ids: lines.map((l) => l.id) });
+        forgetHeldAttempt();
         resetAttemptId();
       }
       checkoutResumedAfterEdit.current = false;

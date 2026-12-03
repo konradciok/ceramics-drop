@@ -130,13 +130,15 @@ test.describe('back from a redirect payment, unpaid @ci', () => {
     await mockGeowidget(page, context);
   });
 
-  test('the cart keeps the pieces and moves their hold to the next attempt instead of dropping them as sold', async ({ page }) => {
+  /** Reach the payment step, then come back from the bank unpaid: the order still holds the piece. */
+  async function backFromBank(
+    page: Page,
+    edit: (body: Record<string, unknown>) => { status: number; body: Record<string, unknown>; delayMs?: number },
+  ) {
     const checkouts: Array<Record<string, unknown>> = [];
+    const edits: Array<Record<string, unknown>> = [];
     await reachPaymentStep(page, { onCheckout: (body) => checkouts.push(body) });
     await expect(page.getByTestId('delivery-recap')).toBeVisible();
-
-    // P24 / Bizum left the site and came back unpaid: the order still holds
-    // the piece, so availability reads it as taken.
     await page.unroute('**/api/inventory');
     await page.route('**/api/inventory', (route) =>
       route.fulfill({
@@ -145,25 +147,25 @@ test.describe('back from a redirect payment, unpaid @ci', () => {
         body: JSON.stringify({ sold: [], showroom: [], available: [], activeDrops: [] }),
       }),
     );
-    const edits: Array<Record<string, unknown>> = [];
     await page.route('**/api/checkout/edit', async (route) => {
-      edits.push(route.request().postDataJSON() as Record<string, unknown>);
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, transferred: 1 }) });
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      edits.push(body);
+      const answer = edit(body);
+      if (answer.delayMs) await new Promise((resolve) => setTimeout(resolve, answer.delayMs));
+      await route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) });
     });
+    await reloadSettled(page);
+    return { checkouts, edits };
+  }
+
+  async function reloadSettled(page: Page) {
     const inventory = page.waitForResponse('**/api/inventory');
     await page.reload();
     await inventory;
-
-    await expect.poll(() => edits.length).toBe(1);
-    expect(edits[0].orderId).toBe(checkouts[0].attemptId);
-    expect(edits[0].clientSecret).toBe('pi_e2e_secret_e2e');
-    const attemptId = await page.evaluate(() => localStorage.getItem('acc_checkout_attempt_v1'));
-    expect(edits[0].nextAttemptId).toBe(attemptId);
-    // Settled, and the piece is still in the cart.
     await page.waitForTimeout(500);
-    await expect(page.locator(sel.cartLine)).toHaveCount(1);
+  }
 
-    // Paying again runs under the attempt that now holds the piece.
+  async function payAgain(page: Page) {
     await dismissConsent(page);
     await fillContact(page, 'anna@example.com');
     if ((await page.locator('[data-testid="choose-locker"]').count()) > 0) {
@@ -171,9 +173,49 @@ test.describe('back from a redirect payment, unpaid @ci', () => {
       await mockLockerSelection(page);
     }
     await page.locator(sel.checkoutButton).click();
+  }
+
+  test('the cart keeps the pieces, across another reload, and pays under the attempt that now holds them', async ({ page }) => {
+    const { checkouts, edits } = await backFromBank(page, () => ({ status: 200, body: { ok: true, transferred: 1 } }));
+    expect(edits).toHaveLength(1);
+    expect(edits[0].orderId).toBe(checkouts[0].attemptId);
+    expect(edits[0].clientSecret).toBe('pi_e2e_secret_e2e');
+    expect(edits[0].nextAttemptId).toBe(await page.evaluate(() => localStorage.getItem('acc_checkout_attempt_v1')));
+    await expect(page.locator(sel.cartLine)).toHaveCount(1);
+
+    // Another remount before paying: the hold is remembered, not reclaimed again.
+    await reloadSettled(page);
+    expect(edits).toHaveLength(1);
+    await expect(page.locator(sel.cartLine)).toHaveCount(1);
+
+    await payAgain(page);
     await expect(page.getByTestId('delivery-recap')).toBeVisible();
     expect(checkouts).toHaveLength(2);
     expect(checkouts[1].attemptId).toBe(edits[0].nextAttemptId);
+  });
+
+  test('an unsettled reclaim keeps the pieces and is retried, and awaited, before the next checkout', async ({ page }) => {
+    let calls = 0;
+    const { checkouts, edits } = await backFromBank(page, () => {
+      calls += 1;
+      return calls === 1
+        ? { status: 503, body: { error: 'edit_failed' } }
+        : { status: 200, body: { ok: true, transferred: 1 }, delayMs: 1500 };
+    });
+    expect(edits).toHaveLength(1);
+    await expect(page.locator(sel.cartLine)).toHaveCount(1);
+
+    await payAgain(page);
+    await expect(page.getByTestId('delivery-recap')).toBeVisible();
+    expect(edits).toHaveLength(2);
+    expect(edits[1].nextAttemptId).toBe(edits[0].nextAttemptId);
+    expect(checkouts).toHaveLength(2);
+    expect(checkouts[1].attemptId).toBe(edits[1].nextAttemptId);
+  });
+
+  test('a lapsed hold (nothing transferred) is not exempt: the taken piece is pruned', async ({ page }) => {
+    await backFromBank(page, () => ({ status: 200, body: { ok: true, transferred: 0 } }));
+    await expect(page.locator(sel.cartLine)).toHaveCount(0);
   });
 });
 

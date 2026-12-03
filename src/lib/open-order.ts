@@ -1,31 +1,61 @@
 /**
- * The unpaid order behind this tab's open PaymentIntent. A redirect payment
- * (P24, Bizum, a bank's 3DS page) leaves the site, so the cart's in-memory
- * payment step is gone when the buyer comes back unpaid, while the order still
- * holds the pieces. The next cart mount hands it to /api/checkout/edit, which
- * moves the hold to the current attempt; without that the cart read the
- * buyer's own pieces as taken and dropped them. sessionStorage: per tab, like
- * the redirect itself. Cleared by the return page once the payment went through.
+ * Per-tab memory of a checkout hold the cart page itself cannot keep in React
+ * state. A redirect payment (P24, Bizum, a bank's 3DS page) leaves the site,
+ * and any reload remounts the cart, yet the pieces stay reserved
+ * (/api/inventory then reads them as taken):
+ *
+ * - OpenOrder: the unpaid order behind this tab's PaymentIntent. The next cart
+ *   mount hands it to /api/checkout/edit, which moves its hold to the current
+ *   attempt. Cleared by the return page once the payment went through.
+ * - HeldAttempt: the unsent attempt that now holds `ids` (after that transfer
+ *   or "Zmień"), until the hold lapses, so another remount keeps the pieces and
+ *   sends the next checkout under that attempt.
+ *
+ * sessionStorage, like the redirect: per tab. Every access is best-effort
+ * (private mode, quota): losing the record only loses the recovery.
  */
-const KEY = 'acc_open_order_v1';
+const OPEN_ORDER_KEY = 'acc_open_order_v1';
+const HELD_ATTEMPT_KEY = 'acc_held_attempt_v1';
+/** The same 15 minutes as a checkout's hold (RESERVE_TTL_SECS). */
+export const HOLD_TTL_MS = 900_000;
 
-export type OpenOrder = { orderId: string; clientSecret: string };
+export type OpenOrder = { orderId: string; clientSecret: string; ids: string[] };
+export type HeldAttempt = { attemptId: string; ids: string[]; until: number };
 
-export function rememberOpenOrder(order: OpenOrder): void {
-  sessionStorage.setItem(KEY, JSON.stringify(order));
+function write(key: string, value: unknown): void {
+  try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* best-effort */ }
 }
 
-export function readOpenOrder(): OpenOrder | null {
+function read(key: string): Record<string, unknown> | null {
   try {
-    const value = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Partial<OpenOrder> | null;
-    return typeof value?.orderId === 'string' && typeof value.clientSecret === 'string'
-      ? { orderId: value.orderId, clientSecret: value.clientSecret }
-      : null;
+    const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+    return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
   } catch {
     return null;
   }
 }
 
-export function forgetOpenOrder(): void {
-  sessionStorage.removeItem(KEY);
+function forget(key: string): void {
+  try { sessionStorage.removeItem(key); } catch { /* best-effort */ }
+}
+
+const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.every((id) => typeof id === 'string');
+
+export const rememberOpenOrder = (order: OpenOrder) => write(OPEN_ORDER_KEY, order);
+export const forgetOpenOrder = () => forget(OPEN_ORDER_KEY);
+export function readOpenOrder(): OpenOrder | null {
+  const v = read(OPEN_ORDER_KEY);
+  return v && typeof v.orderId === 'string' && typeof v.clientSecret === 'string' && isIds(v.ids)
+    ? { orderId: v.orderId, clientSecret: v.clientSecret, ids: v.ids }
+    : null;
+}
+
+export const rememberHeldAttempt = (held: HeldAttempt) => write(HELD_ATTEMPT_KEY, held);
+export const forgetHeldAttempt = () => forget(HELD_ATTEMPT_KEY);
+/** The live hold of `attemptId`, or null (none, another attempt's, or lapsed). */
+export function readHeldAttempt(attemptId: string, now = Date.now()): HeldAttempt | null {
+  const v = read(HELD_ATTEMPT_KEY);
+  return v && v.attemptId === attemptId && isIds(v.ids) && typeof v.until === 'number' && v.until > now
+    ? { attemptId, ids: v.ids, until: v.until }
+    : null;
 }
