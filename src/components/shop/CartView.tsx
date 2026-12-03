@@ -183,7 +183,9 @@ function readOrCreateAttemptId(): string {
     return held.attemptId;
   }
   const saved = localStorage.getItem(ATTEMPT_ID_KEY);
-  if (saved) return saved;
+  // A gift-card attempt keeps its id while its payment step is open; once the
+  // page is gone that id is the open order's own, never the next attempt.
+  if (saved && saved !== readOpenOrder()?.orderId) return saved;
   const id = crypto.randomUUID();
   localStorage.setItem(ATTEMPT_ID_KEY, id);
   return id;
@@ -1335,11 +1337,14 @@ export function CartView({
       });
       // Sent and accepted: the usual identity rules apply again.
       heldUnsentAttempt.current = null;
-      // A later, separate purchase must never reuse this attemptId.
+      // Cash and gift-card alike: a reload or an unpaid redirect reclaims it.
+      if (!privateSale) rememberOpenOrder({ orderId: attemptId, clientSecret: client_secret, ids: lines.map((l) => l.id) });
+      forgetHeldAttempt();
+      // A later, separate purchase must never reuse this attemptId. A gift-card
+      // attempt keeps it while this page lives: a retry then replays the same
+      // balance order instead of holding the card a second time.
       if (!giftCard) {
         setSentOrderId(attemptId);
-        if (!privateSale) rememberOpenOrder({ orderId: attemptId, clientSecret: client_secret, ids: lines.map((l) => l.id) });
-        forgetHeldAttempt();
         resetAttemptId();
       }
       checkoutResumedAfterEdit.current = false;

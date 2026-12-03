@@ -6,6 +6,7 @@ import { getClientIp } from '@/lib/client-ip';
 import { createCheckoutRateLimiter } from '@/lib/checkout-rate-limit';
 import { cancelPaymentIntent, claimExpiryLease, finalizeExpiry, releaseExpiryLease } from '@/lib/expire-orders';
 import { editCheckout, type EditableOrder } from '@/server/checkout-edit';
+import { abortBalanceOrder } from '@/server/balance-payment-events';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,7 +83,10 @@ export async function POST(req: Request) {
       },
       cancelIntent: (paymentIntentId) => cancelPaymentIntent(stripe, paymentIntentId),
       finalize: async (order, token) => {
-        await finalizeExpiry(supabase, order, token);
+        // A balance order: fail it and give the card's held amount back now
+        // (abort_balance_order also clears the lease). Its pieces already moved.
+        if (order.gift_card_id) await abortBalanceOrder(order.id, order.payment_intent_id, { supabase });
+        else await finalizeExpiry(supabase, order, token);
       },
       log: (event, meta) => {
         console.error(JSON.stringify({ event, ...meta }));

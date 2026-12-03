@@ -50,4 +50,35 @@ test.describe('gift card balance @ci', () => {
     expect(telemetry).not.toContain('GIFT-E2E');
     expect(page.url()).not.toContain('GIFT-E2E');
   });
+
+  test('back from an unpaid partial payment: the old balance order is retired under a fresh attempt and the piece stays', async ({ page }) => {
+    await page.context().route(/js\.stripe\.com/i, (route) => route.abort());
+    await prepare(page);
+    const checkouts: Array<Record<string, unknown>> = [];
+    await page.route('**/api/checkout', route => {
+      checkouts.push(route.request().postDataJSON());
+      return route.fulfill({ json: { status: 'requires_payment', client_secret: 'pi_gift_secret_e2e', gift_card_amount: 50000, cash_amount: 7500 } });
+    });
+    await page.locator(sel.checkoutButton).click();
+    await expect.poll(() => checkouts.length).toBe(1);
+
+    // The bank (or a reload) took the page away; the balance order still holds the piece and the card.
+    await page.unroute('**/api/inventory');
+    await page.route('**/api/inventory', route => route.fulfill({ json: { sold: [], showroom: [], available: [] } }));
+    const edits: Array<Record<string, unknown>> = [];
+    await page.route('**/api/checkout/edit', route => {
+      edits.push(route.request().postDataJSON());
+      return route.fulfill({ json: { ok: true, transferred: 1 } });
+    });
+    const inventory = page.waitForResponse('**/api/inventory');
+    await page.reload();
+    await inventory;
+    await expect.poll(() => edits.length).toBe(1);
+    expect(edits[0].orderId).toBe(checkouts[0].attemptId);
+    expect(edits[0].clientSecret).toBe('pi_gift_secret_e2e');
+    expect(edits[0].nextAttemptId).not.toBe(checkouts[0].attemptId);
+    expect(edits[0].nextAttemptId).toBe(await page.evaluate(() => localStorage.getItem('acc_checkout_attempt_v1')));
+    await page.waitForTimeout(500);
+    await expect(page.locator(sel.cartLine)).toHaveCount(1);
+  });
 });
