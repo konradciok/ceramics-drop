@@ -67,6 +67,21 @@ describe('scrubSentryEvent', () => {
     expect(e.request.headers['X-Forwarded-For']).toBeUndefined();
     expect(e.request.headers['x-ok']).toBe('keep');
   });
+
+  it('drops the Cloudflare Access token and admin identity headers (a captured JWT is a replayable admin login)', () => {
+    const e = scrubSentryEvent({
+      request: {
+        headers: {
+          'Cf-Access-Jwt-Assertion': 'eyJ.admin.jwt',
+          'cf-access-token': 'eyJ.admin.jwt',
+          'Cf-Access-Authenticated-User-Email': 'admin@example.invalid',
+          'X-Admin-Actor-Email': 'admin@example.invalid',
+          'x-ok': 'keep',
+        },
+      },
+    } as never) as { request: { headers: Record<string, string> } };
+    expect(e.request.headers).toEqual({ 'x-ok': 'keep' });
+  });
   it('truncates oversized extra strings but leaves short/non-strings', () => {
     const big = 'a'.repeat(5000);
     const e = scrubSentryEvent({ extra: { big, small: 'ok', n: 5 } } as never) as {
