@@ -61,6 +61,8 @@ test.describe('gift card balance @ci', () => {
     });
     await page.locator(sel.checkoutButton).click();
     await expect.poll(() => checkouts.length).toBe(1);
+    // Reload only once the cart has remembered the open order (after the response is handled).
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('acc_open_order_v1'))).not.toBeNull();
 
     // The bank (or a reload) took the page away; the balance order still holds the piece and the card.
     await page.unroute('**/api/inventory');
