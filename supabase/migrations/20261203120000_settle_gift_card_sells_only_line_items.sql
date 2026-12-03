@@ -38,7 +38,7 @@ begin
     update piece_state set status='sold',reserved_until=null
       where order_id=o.id and status='reserved'
         and product_id in (select product_id from order_items where order_id=o.id and variant is null);
-    update piece_state set status=case when o.private_sale_id is null then 'available' else 'sold' end,
+    update piece_state set status=(case when o.private_sale_id is null then 'available' else 'sold' end)::piece_status,
       reserved_until=null,order_id=null
       where order_id=o.id and status='reserved';
   else
