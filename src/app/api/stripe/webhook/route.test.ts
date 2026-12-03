@@ -459,6 +459,42 @@ describe('webhook releaseSale convergence + crash-resume (stage-one audit)', () 
     expect(calls.pieceUpdatePayload).toEqual({ status: 'available', reserved_until: null, order_id: null });
   });
 
+  it('refund on a SHIPPED order: keeps the piece sold, detaches it and alerts instead of relisting it', async () => {
+    vi.mocked(Sentry.captureMessage).mockClear();
+    const { supabase, calls } = makeSupabase({
+      // pending CAS misses; paid→refunded flips an order whose parcel exists
+      ordersUpdate: [
+        { data: [], error: null },
+        { data: [{ id: 'o1', private_sale_id: null, inpost_shipment_id: 'sh_1', subtotal: 100, shipping: 0, currency: 'pln', discount: 0, marketing: null }], error: null },
+      ],
+      ordersSelect: { data: null, error: null },
+      pieceUpdate: { data: [{ product_id: 'k01' }], error: null },
+    });
+    supabaseImpl = supabase;
+
+    const res = await POST(disputeClosedEventRequest('lost'));
+
+    expect(res.status).toBe(200);
+    expect(calls.pieceUpdatePayload).toEqual({ status: 'sold', reserved_until: null, order_id: null });
+    expect(Sentry.captureMessage).toHaveBeenCalledWith('refund_after_shipment_kept_off_sale', expect.objectContaining({
+      extra: expect.objectContaining({ order_id: 'o1', product_ids: ['k01'] }),
+    }));
+  });
+
+  it('crash-resume on a SHIPPED refunded order: still keeps the piece off sale', async () => {
+    const { supabase, calls } = makeSupabase({
+      ordersUpdate: { data: [], error: null },
+      ordersSelect: { data: { id: 'o1', private_sale_id: null, promo_code: null, inpost_shipment_id: 'sh_1' }, error: null },
+      pieceUpdate: { data: [{ product_id: 'k01' }], error: null },
+    });
+    supabaseImpl = supabase;
+
+    const res = await POST(refundedEventRequest());
+
+    expect(res.status).toBe(200);
+    expect(calls.pieceUpdatePayload).toEqual({ status: 'sold', reserved_until: null, order_id: null });
+  });
+
   it('private-sale crash-resume/replay: converges stranded reserved pieces to sold, never relists publicly (leak guard)', async () => {
     const { supabase, calls } = makeSupabase({
       ordersUpdate: { data: [], error: null },

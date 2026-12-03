@@ -106,6 +106,29 @@ async function sendEmailOnce(
 }
 
 /**
+ * A refund or lost dispute on an order whose parcel was already created must
+ * not put the piece back on sale: the buyer (or the carrier) has it. Keep it
+ * `sold`, detach it from the order (the orders CLI `--skip-relist` state) and
+ * alert, so the studio relists it by hand only if it actually comes back.
+ */
+async function keepShippedPiecesOffSale(supabase: ReturnType<typeof getSupabaseAdmin>, orderId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('piece_state')
+    .update({ status: 'sold', reserved_until: null, order_id: null })
+    .eq('order_id', orderId)
+    .in('status', ['sold', 'reserved'])
+    .select('product_id');
+  if (error) throw new Error(`releaseSale keep-off-sale update failed: ${error.message}`);
+  const productIds = ((data as Array<{ product_id: string }> | null) ?? []).map((row) => row.product_id);
+  if (productIds.length > 0) {
+    Sentry.captureMessage('refund_after_shipment_kept_off_sale', {
+      level: 'warning',
+      extra: { order_id: orderId, product_ids: productIds },
+    });
+  }
+}
+
+/**
  * M-5: the pending→paid CAS hit `private_sales_one_paid_order` (23505) —
  * another order already holds this private sale's single paid slot, so this
  * captured payment must be refunded and its order parked terminal `failed`
@@ -867,11 +890,12 @@ export async function POST(req: Request) {
         .update({ status: 'refunded' })
         .eq('payment_intent_id', pi)
         .eq('status', 'paid')
-        .select('id, private_sale_id, subtotal, shipping, currency, discount, marketing');
+        .select('id, private_sale_id, inpost_shipment_id, subtotal, shipping, currency, discount, marketing');
       if (ordersErr) throw new Error(`releaseSale orders update failed: ${ordersErr.message}`);
       const rows = data as Array<{
         id: string;
         private_sale_id: string | null;
+        inpost_shipment_id: string | null;
         subtotal: number;
         shipping: number;
         currency: string;
@@ -909,6 +933,10 @@ export async function POST(req: Request) {
         // Private-sale pieces were sold privately (already hidden from the shop) and must
         // stay `sold` on refund — skip the relist write entirely. Normal refunds relist.
         if (releaseTargetStatus(rows[0]) === 'sold') return true;
+        if (rows[0].inpost_shipment_id) {
+          await keepShippedPiecesOffSale(supabase, rows[0].id);
+          return false;
+        }
         // Throw on a piece_state failure (don't return true): otherwise the caller
         // would revalidate inventory and advertise a piece as available while it is
         // still 'sold' in the DB. A 5xx makes Stripe retry, and the retry finishes
@@ -928,12 +956,12 @@ export async function POST(req: Request) {
       // another order are never touched.
       const { data: refunded, error: refundedErr } = await supabase
         .from('orders')
-        .select('id, private_sale_id, promo_code')
+        .select('id, private_sale_id, promo_code, inpost_shipment_id')
         .eq('payment_intent_id', pi)
         .eq('status', 'refunded')
         .maybeSingle();
       if (refundedErr) throw new Error(`releaseSale refunded lookup failed: ${refundedErr.message}`);
-      const refundedOrder = refunded as { id: string; private_sale_id: string | null; promo_code: string | null } | null;
+      const refundedOrder = refunded as { id: string; private_sale_id: string | null; promo_code: string | null; inpost_shipment_id: string | null } | null;
       if (!refundedOrder) return false;
       // Crash-resume: a prior attempt may have flipped the CAS but died before
       // revoking the gift-card code (see the primary paid→refunded branch
@@ -943,6 +971,10 @@ export async function POST(req: Request) {
       // redemption transitions (the RPC is state-aware — a 'redeemed' row from
       // the paid→refunded path is never touched, per the no-clawback rule).
       await settlePromoReleased(supabase, refundedOrder);
+      if (refundedOrder.inpost_shipment_id && !refundedOrder.private_sale_id) {
+        await keepShippedPiecesOffSale(supabase, refundedOrder.id);
+        return false;
+      }
       // Converge to the order's release target: normal orders relist rows to
       // 'available'; private-sale orders converge only stranded 'reserved'
       // rows to 'sold' — their already-'sold' rows are the correct terminal
