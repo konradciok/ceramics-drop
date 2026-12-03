@@ -43,7 +43,6 @@ this index. Audits go in `docs/audits/`. Volatile feature-state facts go in
 | [`cms-api-s1-handoff.md`](cms-api-s1-handoff.md) | active | S1 Definition-of-Done handoff: what shipped vs. what still needs an operator or the CMS repo |
 | [`notion-i18n.md`](notion-i18n.md) | active | Notion-backed translation workflow |
 | [`abandoned-cart-resend.md`](abandoned-cart-resend.md) | reference | Abandoned-cart email design |
-| [`complete-inpost.md`](complete-inpost.md) | reference | InPost ShipX integration notes |
 | [`gtm-hotfix.md`](gtm-hotfix.md) | reference | GTM hotfix procedure (uses `scripts/verify-analytics-count.mjs`) |
 
 ## Cleanup & audits
