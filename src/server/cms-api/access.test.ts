@@ -73,6 +73,17 @@ describe('verifyCmsAccess', () => {
     expect(result).toEqual({ ok: true, email: 'Anna@Anna-Ciok.Studio' });
   });
 
+  it('verifies the JWT against the CMS audience and team issuer, requiring exp', async () => {
+    // Without these, the storefront admin's Access token (same team, other app) would pass.
+    vi.mocked(jose.jwtVerify).mockResolvedValue({ payload: { email: 'anna@anna-ciok.studio' } } as never);
+    await verifyCmsAccess(req({ 'Cf-Access-Jwt-Assertion': 'x' }), baseEnv);
+    expect(vi.mocked(jose.jwtVerify).mock.calls[0][2]).toEqual({
+      issuer: 'https://anna-ciok.cloudflareaccess.com',
+      audience: 'cms-aud-123',
+      requiredClaims: ['exp'],
+    });
+  });
+
   it('bypasses verification on a private host when CMS_API_LOCAL_BYPASS=true and CMS_API_ENVIRONMENT=local', async () => {
     const result = await verifyCmsAccess(req({}, 'localhost'), {
       ...baseEnv,
