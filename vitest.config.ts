@@ -3,13 +3,19 @@ import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    alias: [
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      // `.open-next/worker.js` exists only after an OpenNext build; worker.ts
+      // imports it, so unit tests of worker.ts resolve it to a stub.
+      {
+        find: /^.*\/\.open-next\/worker\.js$/,
+        replacement: fileURLToPath(new URL('./src/test-stubs/open-next-worker.ts', import.meta.url)),
+      },
       // Next.js 16 ships no "exports" map, so bare `next/server` (used by
       // next-intl's middleware and our proxy) won't resolve under Vite's ESM
       // resolution. Pin it to the physical entry file.
-      'next/server': fileURLToPath(new URL('./node_modules/next/server.js', import.meta.url)),
-    },
+      { find: 'next/server', replacement: fileURLToPath(new URL('./node_modules/next/server.js', import.meta.url)) },
+    ],
   },
   test: {
     environment: 'node',

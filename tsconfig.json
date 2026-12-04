@@ -40,6 +40,7 @@
     "node_modules",
     "design",
     "worker.ts",
+    "src/worker.test.ts",
     "worker-configuration.d.ts",
     "src/server/cms-api/entrypoint.ts",
     "src/server/asset-jobs/container.ts"

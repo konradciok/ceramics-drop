@@ -15,6 +15,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["worker.ts", "cloudflare-env.d.ts"],
+  "include": ["worker.ts", "src/worker.test.ts", "cloudflare-env.d.ts"],
   "exclude": ["node_modules"]
 }
