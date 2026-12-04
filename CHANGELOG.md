@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.22.0](https://github.com/konradciok/ceramics-drop/compare/v0.21.0...v0.22.0) (2026-12-04)
+
+
+### Features
+
+* **admin:** printable one-page order sheet ([99e9306](https://github.com/konradciok/ceramics-drop/commit/99e93067cc9690ef19726541685acb38dbb37114))
+* **admin:** printable one-page order sheet ([9050b29](https://github.com/konradciok/ceramics-drop/commit/9050b29a8f05e8b59ad6d75f573e4c9153e4863a))
+* **analytics:** Clarity funnel events and PII masking ([#477](https://github.com/konradciok/ceramics-drop/issues/477)) ([47c2654](https://github.com/konradciok/ceramics-drop/commit/47c26542c093743fdb31ca853fa3fa31a30d97d5))
+* **cart:** add-ons for the same parcel ([#472](https://github.com/konradciok/ceramics-drop/issues/472)) ([ae8de29](https://github.com/konradciok/ceramics-drop/commit/ae8de29725c33c7d988bf6e7f6b4c6e583005d48))
+* **cart:** turn on the free-shipping threshold ([#474](https://github.com/konradciok/ceramics-drop/issues/474)) ([05c0a40](https://github.com/konradciok/ceramics-drop/commit/05c0a408665a9a8804e1a7cf1473942a71a0566a))
+* **checkout:** free-shipping threshold engine (dark) ([#473](https://github.com/konradciok/ceramics-drop/issues/473)) ([e710319](https://github.com/konradciok/ceramics-drop/commit/e7103199403c843446240e46c1a5e532fedc88d4))
+
+
+### Bug Fixes
+
+* **admin:** order sheet uses the published catalogue, skips gift cards, prints once ([79432db](https://github.com/konradciok/ceramics-drop/commit/79432dbb7f3fcf000aa002c9e6f43ec2cc040898))
+* **cart:** a failed P24/Bizum redirect no longer drops the pieces as sold ([#487](https://github.com/konradciok/ceramics-drop/issues/487)) ([6b15b4e](https://github.com/konradciok/ceramics-drop/commit/6b15b4edb5344ebbe4cf190219fa3a43aab1d6a0))
+* **docs:** drop a one-off shipping export and guard data files ([#478](https://github.com/konradciok/ceramics-drop/issues/478)) ([161bb15](https://github.com/konradciok/ceramics-drop/commit/161bb151df028f97a1daafd9c88227b7dad6fa1e))
+* **gift-cards:** a reload no longer locks the card and pieces for an hour ([#488](https://github.com/konradciok/ceramics-drop/issues/488)) ([560b425](https://github.com/konradciok/ceramics-drop/commit/560b4259a795545017ea8b5ac34c1ff98b55a5f6))
+* **gift-cards:** a Resend Events failure no longer blocks paid-order work ([#485](https://github.com/konradciok/ceramics-drop/issues/485)) ([f56c089](https://github.com/konradciok/ceramics-drop/commit/f56c08933affe239d6e2dcca9eed6b6a51dd56a4))
+* **gift-cards:** settle sells only the order's line items ([#480](https://github.com/konradciok/ceramics-drop/issues/480)) ([bb1fead](https://github.com/konradciok/ceramics-drop/commit/bb1fead55cbcb321260f35889afc8838aee2baa5))
+* keep the whole quick-view card visible on desktop and phones ([#470](https://github.com/konradciok/ceramics-drop/issues/470)) ([b27ab76](https://github.com/konradciok/ceramics-drop/commit/b27ab7611b0a661afb96879d79ead420a34f7b72))
+* **sentry:** scrub Cloudflare Access headers from captured requests ([#483](https://github.com/konradciok/ceramics-drop/issues/483)) ([da1da67](https://github.com/konradciok/ceramics-drop/commit/da1da67d63b7cb183eb08eaa5b4a02e16630e847))
+* **webhook:** keep shipped pieces off sale after a refund or lost dispute ([#486](https://github.com/konradciok/ceramics-drop/issues/486)) ([b517186](https://github.com/konradciok/ceramics-drop/commit/b517186d96086e86a1859afea4aefd002350010f))
+* **webhook:** stamp order emails after sending, not before ([#484](https://github.com/konradciok/ceramics-drop/issues/484)) ([24afc64](https://github.com/konradciok/ceramics-drop/commit/24afc6494d8be808a975a27bfd8d41f12e1dbe1a))
+* **webhook:** throw when the under-fulfilment failed flip errors ([#479](https://github.com/konradciok/ceramics-drop/issues/479)) ([f2a0317](https://github.com/konradciok/ceramics-drop/commit/f2a031701dbfa04337d4b83272c9fe4a945a2623))
+
 ## [0.21.0](https://github.com/konradciok/ceramics-drop/compare/v0.20.0...v0.21.0) (2026-11-29)
 
 
