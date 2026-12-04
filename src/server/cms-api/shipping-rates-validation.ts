@@ -96,9 +96,8 @@ export type ShippingRatesParseResult =
  *   - a plain decimal literal (no exponent, sign prefix, separator or hex),
  *   - >= 0,
  *   - at most 2 decimal places. These are MAJOR currency units that checkout
- *     turns into minor units (toMinor()'s round(v x 100) for domestic,
- *     Math.ceil for international), so a third decimal would be silently
- *     rounded away at charge time.
+ *     turns into minor units (toMinor()'s round(v x 100)), so a third
+ *     decimal would be silently rounded away at charge time.
  *
  * Unknown extra keys are ignored, exactly as parsePricingFields ignores them:
  * only the resource's own definitions are read. Every bad key is reported at
