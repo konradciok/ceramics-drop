@@ -105,9 +105,9 @@ export type ShippingRatesParseResult =
  * once — never short-circuited on the first — so the operator fixes one form,
  * not one field per round trip.
  *
- * NOTE: `eur_to_pln` / `eur_to_gbp` are not keys of either resource and never
- * will be: the FX rates belong to the print pricing config alone, and a
- * second source would let item prices and shipping drift apart on one order.
+ * NOTE: the legacy `international` fields are EUR amounts, and neither
+ * resource has FX fields: an `eur_to_pln` / `eur_to_gbp` field is ignored like
+ * any other unknown key and never reaches the parsed rates.
  */
 export function parseShippingRateFields(rateId: ShippingRateId, fields: Field[]): ShippingRatesParseResult {
   const values = shippingRateFieldValues(fields);
