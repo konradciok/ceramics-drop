@@ -172,6 +172,9 @@ async function sweepAbandoned(env: CloudflareEnv): Promise<void> {
         // Every attempt stamps expiry_claim_at (claimExpiryLease), so orders that
         // stay pending for good (a paid PI awaiting a manual reconcile, a release
         // that keeps failing) move to the back instead of filling every batch.
+        // Refund-pending orders go last: their claim is always denied, so it never
+        // stamps them; they only fill what is left (for the stale-refund alert).
+        .order('refund_pending_at', { ascending: true, nullsFirst: true })
         .order('expiry_claim_at', { ascending: true, nullsFirst: true })
         .order('created_at', { ascending: true })
         .limit(BATCH_LIMIT);
