@@ -260,6 +260,21 @@ describe('webhook releaseHold', () => {
     // Without the retry-safe fallback the release would be skipped and pieces stay reserved.
     expect(calls.pieceUpdated).toBe(true);
   });
+
+  it.each([
+    ['the pending→failed update', { data: null, error: { message: 'timeout' } }, { data: null, error: null }],
+    ['the already-failed lookup', { data: [], error: null }, { data: null, error: { message: 'timeout' } }],
+  ])('throws when %s errors, so Stripe redelivers instead of getting a 200', async (_step, ordersUpdate, ordersSelect) => {
+    const { supabase, calls } = makeSupabase({
+      ordersUpdate,
+      ordersSelect,
+      pieceUpdate: { data: [{ product_id: 'k01' }], error: null },
+    });
+    supabaseImpl = supabase;
+
+    await expect(POST(canceledEventRequest())).rejects.toThrow(/releaseHold .* failed for pi_1: timeout/);
+    expect(calls.pieceUpdated).toBe(false);
+  });
 });
 
 describe('webhook payment_intent.payment_failed', () => {
