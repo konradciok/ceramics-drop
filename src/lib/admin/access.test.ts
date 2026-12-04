@@ -139,6 +139,20 @@ describe('verifyAdminAccess', () => {
     expect((result as { ok: true; email?: string }).email).toBe('admin@ciok.art');
   });
 
+  it('verifies the JWT against this app\'s Access audience and team issuer', async () => {
+    // Without these, a token from another Access app of the same team would pass.
+    vi.mocked(jwtVerify).mockResolvedValueOnce({
+      payload: { email: 'admin@ciok.art' },
+    } as unknown as Awaited<ReturnType<typeof jwtVerify>>);
+    const req = makeRequest('https://anna-ciok.studio/admin', { 'Cf-Access-Jwt-Assertion': 'valid.jwt.token' });
+    await verifyAdminAccess(req, baseEnv);
+    expect(jwtVerify).toHaveBeenCalledWith(
+      'valid.jwt.token',
+      expect.anything(),
+      expect.objectContaining({ audience: 'aud-token-abc', issuer: 'https://team.cloudflareaccess.com' }),
+    );
+  });
+
   it('allows valid JWT with email on allowlist', async () => {
     vi.mocked(jwtVerify).mockResolvedValueOnce({
       payload: { email: 'admin@ciok.art', sub: 'user-1' },
