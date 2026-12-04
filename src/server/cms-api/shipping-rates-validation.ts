@@ -96,19 +96,17 @@ export type ShippingRatesParseResult =
  *   - a plain decimal literal (no exponent, sign prefix, separator or hex),
  *   - >= 0,
  *   - at most 2 decimal places. These are MAJOR currency units that checkout
- *     turns into minor units (toMinor()'s round(v x 100) for domestic,
- *     Math.ceil for international), so a third decimal would be silently
- *     rounded away at charge time.
+ *     turns into minor units (toMinor()'s round(v x 100)), so a third
+ *     decimal would be silently rounded away at charge time.
  *
  * Unknown extra keys are ignored, exactly as parsePricingFields ignores them:
  * only the resource's own definitions are read. Every bad key is reported at
  * once — never short-circuited on the first — so the operator fixes one form,
  * not one field per round trip.
  *
- * NOTE: `eur_to_pln` / `eur_to_gbp` are not keys of either resource and never
- * will be. International shipping converts through the print pricing config's
- * single copy of those rates (see print-shipping.ts's printShippingOf); a
- * second source would let item prices and shipping drift apart on one order.
+ * NOTE: the legacy `international` fields are EUR amounts, and neither
+ * resource has FX fields: an `eur_to_pln` / `eur_to_gbp` field is ignored like
+ * any other unknown key and never reaches the parsed rates.
  */
 export function parseShippingRateFields(rateId: ShippingRateId, fields: Field[]): ShippingRatesParseResult {
   const values = shippingRateFieldValues(fields);

@@ -16,10 +16,6 @@ export const PRINT_COUNTRIES = [
 ] as const;
 export type PrintCountry = (typeof PRINT_COUNTRIES)[number];
 
-export function isPrintCountry(code: string): code is PrintCountry {
-  return (PRINT_COUNTRIES as readonly string[]).includes(code);
-}
-
 /** The EUR-per-order price table shape: one framed/loose pair per destination. */
 export type InternationalShippingRates = Record<PrintCountry, { framed: number; loose: number }>;
 
@@ -72,44 +68,3 @@ const SHIPPING_EUR: InternationalShippingRates = {
  * as it was so the constant the storefront has always shipped is untouched.
  */
 export const DEFAULT_INTERNATIONAL_SHIPPING: InternationalShippingRates = SHIPPING_EUR;
-
-// Fallback conversion — used only when no config rates are supplied. The
-// authoritative rates are the admin-editable `eurToPln`/`eurToGbp` on the
-// print pricing config (see print-pricing.ts); callers that have the config
-// (checkout, cart) must pass it so shipping converts at the same rates the
-// item prices use.
-const EUR_TO_PLN = 4.25;
-const EUR_TO_GBP = 0.86;
-
-/** The conversion-rate subset of PrintPricingConfig print shipping needs. */
-export interface PrintShippingRates {
-  eurToPln: number;
-  eurToGbp: number;
-}
-
-/**
- * Print-order shipping in MAJOR units for the display currency, rounded up to
- * a whole unit (shipping never undercharges on rounding, unlike item prices).
- * `framed` = the cart contains at least one framed print. Pass `rates` from
- * the print pricing config whenever available so shipping and item prices
- * share the admin-editable conversion rates.
- *
- * `table` overrides the EUR price table with the CMS-published one — checkout
- * passes src/lib/shipping-rates/get.ts's DB-backed table; every display
- * surface (cart, PDP, feed, structured data) keeps the code constants. Note
- * that `rates` (eurToPln/eurToGbp) is deliberately NOT part of `table`: the FX
- * rates have exactly one source of truth, the print pricing config, and the
- * shipping-rates resource must never carry a second copy of them.
- */
-export function printShippingOf(
-  country: PrintCountry,
-  framed: boolean,
-  currency: 'pln' | 'eur' | 'gbp',
-  rates?: PrintShippingRates,
-  table: InternationalShippingRates = SHIPPING_EUR,
-): number {
-  const eur = table[country][framed ? 'framed' : 'loose'];
-  if (currency === 'eur') return Math.ceil(eur);
-  if (currency === 'gbp') return Math.ceil(eur * (rates?.eurToGbp ?? EUR_TO_GBP));
-  return Math.ceil(eur * (rates?.eurToPln ?? EUR_TO_PLN));
-}
