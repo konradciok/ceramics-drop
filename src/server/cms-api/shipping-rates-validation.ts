@@ -106,8 +106,7 @@ export type ShippingRatesParseResult =
  * not one field per round trip.
  *
  * NOTE: `eur_to_pln` / `eur_to_gbp` are not keys of either resource and never
- * will be. International shipping converts through the print pricing config's
- * single copy of those rates (see print-shipping.ts's printShippingOf); a
+ * will be: the FX rates belong to the print pricing config alone, and a
  * second source would let item prices and shipping drift apart on one order.
  */
 export function parseShippingRateFields(rateId: ShippingRateId, fields: Field[]): ShippingRatesParseResult {
