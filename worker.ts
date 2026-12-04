@@ -174,7 +174,10 @@ async function sweepAbandoned(env: CloudflareEnv): Promise<void> {
         // that keeps failing) move to the back instead of filling every batch.
         // Refund-pending orders go last: their claim is always denied, so it never
         // stamps them; they only fill what is left (for the stale-refund alert).
+        // Within each group, orders already alerted as stuck (paid_on_pending_
+        // alerted_at, set at most once) go after the ones not yet alerted.
         .order('refund_pending_at', { ascending: true, nullsFirst: true })
+        .order('paid_on_pending_alerted_at', { ascending: true, nullsFirst: true })
         .order('expiry_claim_at', { ascending: true, nullsFirst: true })
         .order('created_at', { ascending: true })
         .limit(BATCH_LIMIT);
