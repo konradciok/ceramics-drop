@@ -168,6 +168,10 @@ async function sweepAbandoned(env: CloudflareEnv): Promise<void> {
         .eq('status', 'pending')
         .is('gift_card_id', null)
         .lt('created_at', cutoff)
+        // Newest first: orders that stay pending for good (a paid PI awaiting a
+        // manual reconcile, a release that keeps failing) age to the end of the
+        // list, so a pile of them can't fill every batch and starve fresh ones.
+        .order('created_at', { ascending: false })
         .limit(BATCH_LIMIT);
       if (error) throw new Error(`loadAbandoned failed: ${error.message}`);
       return (data ?? []) as Array<{
