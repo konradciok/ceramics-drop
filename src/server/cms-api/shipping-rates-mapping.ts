@@ -30,7 +30,7 @@ export function isShippingRateId(id: string): id is ShippingRateId {
 export const SHIPPING_RATE_NAMES: Record<ShippingRateId, string> = {
   domestic: 'Dostawa krajowa (InPost) — kurier i odbiór (wyłączone)',
   international: 'Dostawa zagraniczna (Prodigi)',
-  lockers: 'Paczkomaty / punkty InPost — strefy (Hiszpania / reszta)',
+  lockers: 'Paczkomaty / punkty InPost — strefy (Hiszpania i Portugalia / Francja, Benelux, Włochy / reszta)',
 };
 
 // Same generic Resource shape as CollectionResponse/PricingResponse — `kind:
@@ -130,10 +130,11 @@ export const INTERNATIONAL_FIELD_DEFS: readonly InternationalFieldDef[] = PRINT_
   })),
 );
 
-// Zone-major, matching 20261124180000_lockers_shipping_rates.sql's seed order.
-const LOCKER_ZONES: readonly ShippingZone[] = ['es', 'eu'];
+// Zone-major, matching 20261211180000_lockers_three_zones.sql's seed order.
+const LOCKER_ZONES: readonly ShippingZone[] = ['es', 'west', 'eu'];
 const LOCKER_ZONE_LABELS: Record<ShippingZone, string> = {
-  es: 'Hiszpania',
+  es: 'Hiszpania i Portugalia',
+  west: 'Francja, Belgia, Holandia, Włochy',
   eu: 'Pozostałe kraje',
 };
 

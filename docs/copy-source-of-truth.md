@@ -185,13 +185,15 @@ EN/ES/DE są w `messages/`.
 
 Regulamin (`terms.s3P`) dostaje po zdaniu o koszcie wysyłki zdanie: „Wysyłka jest bezpłatna, gdy wartość zamówionych prac po odjęciu rabatu wynosi co najmniej {freePln}, {freeEur} albo {freeGbp}, w zależności od waluty zamówienia.” (EN/ES/DE w `messages/`). Data wersji regulaminu i strony Dostawa i zwroty zmienia się na grudzień 2026. Pasek ogłoszeń (`announce`) się nie zmienia, bo dzieli tekst z dropem. Wzmianka o progu w pasku ogłoszeń wymaga osobnej decyzji właściciela.
 
+**Aktualizacja 11 grudnia 2026 — trzy strefy cenowe.** Właściciel zatwierdził strefy i ceny (6 / 10 / 15 €); brzmienie tekstów weszło razem z tą zmianą. Cennik na stronie Dostawa i zwroty ma trzy wiersze, w tej kolejności: `shipping.s1Li1` (Hiszpania, Portugalia), `shipping.s1Li1d` (Francja, Belgia, Holandia, Włochy), `shipping.s1Li1c` (Niemcy, Polska). Na karcie pracy strefy nazywają `pdp.lockerZoneEs`, `pdp.lockerZoneWest` i `pdp.lockerEu` („pozostałe kraje”). Kwoty nadal pochodzą z opublikowanej tabeli. EN/ES/DE są w `messages/`.
+
 **Aktualizacja 25 listopada 2026 — osiem krajów.** Sklep wysyła z Hiszpanii do paczkomatów i punktów InPost w Hiszpanii, Polsce, Portugalii, Francji, Niemczech, Belgii, Holandii i we Włoszech. Właściciel zatwierdził teksty PL (plan wysyłki §8, PR 5) i ich tłumaczenia:
 
 > **Zamówienie jest realizowane do 2 dni roboczych. Dostawa trwa do 4 dni roboczych w Hiszpanii i do 7 dni roboczych w pozostałych krajach.**
 
 Od tej zmiany:
 - Nazwa opcji: „Paczkomat lub punkt InPost”; „punkt odbioru” zamiast „paczkomat” w wyborze punktu, na koncie i w e-mailach.
-- Ceny: Hiszpania i „pozostałe kraje” (strefy `lockers`), zawsze z opublikowanej tabeli.
+- Ceny: Hiszpania i „pozostałe kraje” (strefy `lockers`), zawsze z opublikowanej tabeli. *(Podział na strefy zastąpiony 11 grudnia 2026.)*
 - JSON-LD: osobny wpis dla każdego kraju, `transitTime` 1–4 dni dla Hiszpanii i 1–7 dla pozostałych.
 - Wyspy Kanaryjskie i inne kraje: „napisz do mnie” (InPost ES nie ma tam punktów).
 - Termin odbioru podaje InPost; w Polsce 48 godzin (`shipping.s1Li4`, e-mail z potwierdzeniem dla zamówień do Polski).

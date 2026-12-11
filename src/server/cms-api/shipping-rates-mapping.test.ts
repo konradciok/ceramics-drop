@@ -76,15 +76,16 @@ describe('INTERNATIONAL_FIELD_DEFS', () => {
 });
 
 describe('LOCKER_FIELD_DEFS', () => {
-  it('describes exactly 6 fields (2 zones x 3 currencies), zone-major', () => {
+  it('describes exactly 9 fields (3 zones x 3 currencies), zone-major', () => {
     expect(LOCKER_FIELD_DEFS.map((d) => d.key)).toEqual([
       'es_pln', 'es_eur', 'es_gbp',
+      'west_pln', 'west_eur', 'west_gbp',
       'eu_pln', 'eu_eur', 'eu_gbp',
     ]);
   });
 
   it('labels each field with its zone and currency', () => {
-    expect(LOCKER_FIELD_DEFS[0].label).toBe('Hiszpania — paczkomat / punkt InPost (PLN)');
+    expect(LOCKER_FIELD_DEFS[0].label).toBe('Hiszpania i Portugalia — paczkomat / punkt InPost (PLN)');
     expect(LOCKER_FIELD_DEFS.at(-1)?.label).toBe('Pozostałe kraje — paczkomat / punkt InPost (GBP)');
   });
 });
@@ -139,7 +140,8 @@ describe('buildShippingRateFields', () => {
   it('serialises the locker zones from their own table', () => {
     const fields = buildShippingRateFields('lockers', CODE_RATES);
     expect(Object.fromEntries(fields.map((f) => [f.key, f.value]))).toEqual({
-      es_pln: '43', es_eur: '10', es_gbp: '9',
+      es_pln: '26', es_eur: '6', es_gbp: '5',
+      west_pln: '43', west_eur: '10', west_gbp: '9',
       eu_pln: '65', eu_eur: '15', eu_gbp: '13',
     });
     for (const field of fields) {
@@ -244,21 +246,21 @@ describe('20260917150000_cms_api_shipping_rates.sql backfill lockstep', () => {
   });
 });
 
-// The same guard for the lockers resource: 20261124180000 seeds and publishes
-// revision 1 itself, so its keys, labels and values must be the ones this
+// The same guard for the lockers resource: 20261211180000 seeds and publishes
+// the three-zone revision itself, so its keys, labels and values must be the ones this
 // module builds from DEFAULT_LOCKER_SHIPPING (the outage fallback), and its
 // shipping_rate_field_keys('lockers') case must list the same keys in order.
-describe('20261124180000_lockers_shipping_rates.sql seed lockstep', () => {
+describe('20261211180000_lockers_three_zones.sql seed lockstep', () => {
   const sql = readFileSync(
-    join(__dirname, '../../../supabase/migrations/20261124180000_lockers_shipping_rates.sql'),
+    join(__dirname, '../../../supabase/migrations/20261211180000_lockers_three_zones.sql'),
     'utf8',
   );
 
-  it('seeds exactly this module\'s 6 keys, labels and values, in order', () => {
-    const block = sql.match(/lockers_seed\([^)]*\) as \(values([\s\S]*?)\n\)/);
+  it('seeds exactly this module\'s 9 keys, labels and values, in order', () => {
+    const block = sql.match(/lockers_seed\([^)]*\) as \(values([\s\S]*?)\n\s*\)/);
     expect(block, 'lockers_seed VALUES block not found').not.toBeNull();
     const rows = [...block![1].matchAll(/\('([^']*)',\s*'([^']*)',\s*'([^']*)',\s*(\d+)\)/g)];
-    expect(rows.map((r) => Number(r[4]))).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(rows.map((r) => Number(r[4]))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(rows.map((r) => ({ key: r[1], label: r[2], value: r[3] }))).toEqual(
       buildShippingRateFields('lockers', CODE_RATES).map((f) => ({ key: f.key, label: f.label, value: f.value })),
     );
@@ -279,9 +281,9 @@ describe('20261124180000_lockers_shipping_rates.sql seed lockstep', () => {
     expect(domesticCase(sql)).toBe(domesticCase(original));
   });
 
-  it('creates the row and publishes revision 1 for lockers only', () => {
-    expect(sql).toMatch(/insert into shipping_rates \(id\) values \('lockers'\);/);
-    expect(sql).toMatch(/update shipping_rates r set published_revision = 1, published_at = now\(\) where r\.id = 'lockers';/);
+  it('publishes a new revision through the RPC instead of rewriting an old one', () => {
+    expect(sql).toMatch(/coalesce\(max\(d\.revision\), 0\) \+ 1/);
+    expect(sql).toMatch(/perform publish_shipping_rate_revision\('lockers', v_revision, null\);/);
   });
 });
 

@@ -56,13 +56,14 @@ describe('locale message files', () => {
     // The amounts come from the CMS-published tables (src/lib/shipping-copy.ts),
     // so a /v1/shipping-rates publish cannot leave the shipping page stale.
     for (const messages of [pl, en, es, de]) {
-      const { s1P, s1Li1, s1Li1c, s1Li1b } = messages.shipping;
+      const { s1P, s1Li1, s1Li1d, s1Li1c, s1Li1b } = messages.shipping;
       expect(s1Li1).toContain('{lockerEs}');
+      expect(s1Li1d).toContain('{lockerWest}');
       expect(s1Li1c).toContain('{lockerEu}');
       expect(s1Li1b).toContain('{courier}');
       // The courier sentence left the copy with COURIER_ENABLED = false (2026-11-24).
       expect(s1P.includes('{courier}')).toBe(COURIER_ENABLED);
-      for (const text of [s1P, s1Li1, s1Li1c, s1Li1b]) {
+      for (const text of [s1P, s1Li1, s1Li1d, s1Li1c, s1Li1b]) {
         expect(text).not.toMatch(/\d+(?:[.,]\d+)?\s?(?:zł|€|£|PLN|EUR|GBP)/);
       }
     }
@@ -119,9 +120,15 @@ describe('shipping copy names exactly the countries checkout ships to', () => {
       const { inText, inList } = names[country];
       expect(messages.shipping.s1P).toContain(inText);
       expect(messages.home.craft3PShipOnly).toContain(inText);
-      // Spain has its own price line; every other country is in the 'eu' line.
-      const priceLine = DESTINATIONS[country].zone === 'es' ? messages.shipping.s1Li1 : messages.shipping.s1Li1c;
-      expect(priceLine).toContain(inList);
+      // Each country stands in its own zone's price line, and in no other.
+      const { s1Li1: es, s1Li1d: west, s1Li1c: eu } = messages.shipping;
+      for (const [zone, line] of Object.entries({ es, west, eu })) {
+        expect(line.includes(inList), `${country} in the '${zone}' line`).toBe(DESTINATIONS[country].zone === zone);
+      }
+      // The PDP zone rows name their countries too; the 'eu' row says "other countries".
+      const { lockerZoneEs, lockerZoneWest } = messages.pdp;
+      expect(lockerZoneEs.includes(inList)).toBe(DESTINATIONS[country].zone === 'es');
+      expect(lockerZoneWest.includes(inList)).toBe(DESTINATIONS[country].zone === 'west');
     }
     const count = COUNTRY_COUNT_WORD[locale];
     expect(messages.deliveryNotice.p1).toContain(count);
@@ -148,6 +155,7 @@ describe('copy agrees with what the storefront does', () => {
     expect(messages.delivery.esNote).toMatch(/Kanar|Canar/);
     expect(messages.shipping.s1Li1).toMatch(/Balear/);
     expect(messages.pdp.lockerEs).toMatch(/Balear/);
+    expect(messages.pdp.lockerZoneEs).toMatch(/Balear/);
     expect(messages.shipping.s1Li3).toMatch(/Kanar|Canar/);
 
     // Prints are not sold here and the storefront no longer points at the print

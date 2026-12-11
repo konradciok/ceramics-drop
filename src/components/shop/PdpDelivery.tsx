@@ -43,7 +43,11 @@ export async function PdpDelivery({
   const freeFrom = freeShippingThreshold(currency);
 
   const regionNames = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames([locale], { type: 'region' }) : null;
-  const zoneLabel: Record<ShippingZone, string> = { es: t('pdp.lockerEs'), eu: t('pdp.lockerEu') };
+  const zoneLabel: Record<ShippingZone, string> = {
+    es: t('pdp.lockerZoneEs'),
+    west: t('pdp.lockerZoneWest'),
+    eu: t('pdp.lockerEu'),
+  };
   // A row is 0 when the operator publishes a free method or when this piece
   // alone reaches the free-shipping threshold (quote.freeShipping).
   const price = (value: number) => (value > 0 ? fmt(value) : t('cart.free'));
@@ -58,7 +62,7 @@ export async function PdpDelivery({
           // Spain's lane is the mainland and the Balearics only (no InPost
           // points on the Canaries or in Ceuta): keep that caveat on the row.
           label: r.country === 'ES'
-            ? zoneLabel.es
+            ? t('pdp.lockerEs')
             : t('pdp.lockerTo', { country: regionNames?.of(r.country) ?? r.country }),
           price: price(r.price),
         };

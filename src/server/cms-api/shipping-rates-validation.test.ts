@@ -178,12 +178,13 @@ describe('parseShippingRateFields — lockers', () => {
     });
   });
 
-  it('keeps the two zones independent', () => {
+  it('keeps the zones independent', () => {
     const result = parseShippingRateFields('lockers', withValue(lockerFields(), 'es_eur', '11.5'));
     expect(result.ok).toBe(true);
     if (result.ok && result.rateId === 'lockers') {
       expect(result.rates.es.eur).toBe(11.5);
-      expect(result.rates.eu.eur).toBe(DEFAULT_LOCKER_SHIPPING.eu.eur);
+      expect(result.rates.west).toEqual(DEFAULT_LOCKER_SHIPPING.west);
+      expect(result.rates.eu).toEqual(DEFAULT_LOCKER_SHIPPING.eu);
     }
   });
 

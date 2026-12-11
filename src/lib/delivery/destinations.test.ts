@@ -12,11 +12,13 @@ import {
 } from './destinations';
 
 describe('destination registry', () => {
-  it('covers the ten owner-approved countries, Spain in its own price zone', () => {
+  it('covers the ten owner-approved countries in three price zones', () => {
     expect([...DESTINATION_COUNTRIES].sort()).toEqual(['AT', 'BE', 'DE', 'ES', 'FR', 'IT', 'LU', 'NL', 'PL', 'PT']);
-    expect(DESTINATIONS.ES.zone).toBe('es');
+    const inZone = (zone: string) => DESTINATION_COUNTRIES.filter((c) => DESTINATIONS[c].zone === zone).sort();
+    expect(inZone('es')).toEqual(['ES', 'PT']);
+    expect(inZone('west')).toEqual(['BE', 'FR', 'IT', 'LU', 'NL']);
+    expect(inZone('eu')).toEqual(['AT', 'DE', 'PL']);
     expect(DESTINATIONS.ES.transitDays).toBe(4);
-    for (const c of DESTINATION_COUNTRIES.filter((c) => c !== 'ES')) expect(DESTINATIONS[c].zone).toBe('eu');
     for (const c of DESTINATION_COUNTRIES) expect(DESTINATIONS[c].country).toBe(c);
   });
 
@@ -56,7 +58,7 @@ describe('destination registry', () => {
     expect(isDestinationCountry('ES')).toBe(true);
     expect(isDestinationCountry('es')).toBe(false);
     expect(isDestinationCountry('GB')).toBe(false);
-    expect(destinationFor('PT')?.zone).toBe('eu');
+    expect(destinationFor('PT')?.zone).toBe('es');
     expect(destinationFor('IC')).toBeNull();
     expect(destinationFor(null)).toBeNull();
   });

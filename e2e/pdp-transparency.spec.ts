@@ -8,8 +8,8 @@ import { test, expect, type Page } from '@playwright/test';
 // backend here (the hermetic @ci counterpart, with the zone-row fallback, is
 // e2e/pdp-delivery-per-parcel.spec.ts). Amounts mirror src/lib/pricing.test.ts:
 // kubki = PLN 95 / EUR 25 / GBP 22; lockers (DEFAULT_LOCKER_SHIPPING, the
-// published revision 1): Spain = PLN 43, EUR 10, GBP 9; other countries =
-// PLN 65, EUR 15, GBP 13. The edge run's IP country is not fixed, so each test
+// published three-zone revision): Spain and Portugal = PLN 26, EUR 6, GBP 5;
+// Germany and Poland = PLN 65, EUR 15, GBP 13. The edge run's IP country is not fixed, so each test
 // saves a delivery country (the cart's `delivery_country` cookie), which wins
 // over CF-IPCountry and makes the country known. Regexes are anchored so a
 // wrong value containing the digits (e.g. "1150 zł") can't pass.
@@ -38,11 +38,11 @@ test('@checkout-edge PDP delivery block: total, country, trust — PLN', async (
 });
 
 test('@checkout-edge PDP delivery block: total, country, trust — EUR', async ({ page }) => {
-  // /en defaults to EUR, Spain: 25 + 10 = 35.
+  // /en defaults to EUR, Spain: 25 + 6 = 31.
   await page.goto('/en/kubki/k01');
   await saveDeliveryCountry(page, 'ES');
-  await expect(page.getByTestId('pdp-est-total')).toHaveText(/^35\s*€$/);
-  await expectCountryRow(page, /Spain/, /^10\s*€$/);
+  await expect(page.getByTestId('pdp-est-total')).toHaveText(/^31\s*€$/);
+  await expectCountryRow(page, /Spain/, /^6\s*€$/);
 });
 
 test('@checkout-edge PDP delivery block: total, country, trust — GBP', async ({ page }) => {

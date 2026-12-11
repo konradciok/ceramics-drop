@@ -10,6 +10,7 @@ const DOMESTIC: DomesticShippingRates = {
 };
 const LOCKERS: LockerShippingRates = {
   es: { pln: 47, eur: 12, gbp: 11 },
+  west: { pln: 59, eur: 14, gbp: 12 },
   eu: { pln: 71, eur: 17, gbp: 15 },
 };
 
@@ -30,16 +31,15 @@ describe('deliveryRatesFor', () => {
     expect(rates.gbp.paczkomat).toBe(11);
   });
 
+  it("prices France's locker from the 'west' zone", () => {
+    const rates = deliveryRatesFor({ domestic: DOMESTIC, lockers: LOCKERS }, 'FR');
+    expect([rates.pln.paczkomat, rates.eur.paczkomat, rates.gbp.paczkomat]).toEqual([59, 14, 12]);
+  });
+
   it('defaults to the primary destination (Poland)', () => {
     expect(deliveryRatesFor({ domestic: DOMESTIC, lockers: LOCKERS })).toEqual(
       deliveryRatesFor({ domestic: DOMESTIC, lockers: LOCKERS }, PRIMARY_DESTINATION_COUNTRY),
     );
-  });
-
-  it('every destination outside Spain is in the eu zone', () => {
-    for (const [country, destination] of Object.entries(DESTINATIONS)) {
-      expect(destination.zone).toBe(country === 'ES' ? 'es' : 'eu');
-    }
   });
 
   it('never mutates the tables it reads', () => {
