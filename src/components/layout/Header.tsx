@@ -5,6 +5,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { Icon } from '@/components/ui/Icon';
+import { HOME_DROP_LIST_ID } from '@/components/shop/HomeHero';
 import { workshopsUrl } from '@/lib/site';
 import { AnnounceBar } from './AnnounceBar';
 import { LangSwitch } from './LangSwitch';
@@ -36,7 +37,8 @@ export async function Header() {
 
   return (
     <>
-      <AnnounceBar text={t('announce')} href="/sklep" />
+      {/* No drop is on sale: the bar leads to the sign-up form. Back to /sklep at the next launch. */}
+      <AnnounceBar text={t('announce')} href={`/#${HOME_DROP_LIST_ID}`} />
 
       <header id="site-header" className="header">
         <div className="header-inner">
