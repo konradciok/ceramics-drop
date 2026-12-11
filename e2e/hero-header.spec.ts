@@ -55,12 +55,14 @@ test('@ci hero media renders (no-CMS static fallback)', async ({ page }) => {
   await expect(page.locator('.hero-media img')).toBeVisible();
 });
 
-test('@ci announcement bar promotes the live drop and stays on the site', async ({ page }) => {
+test('@ci announcement bar leads to the next-drop sign-up and stays on the site', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('announce').locator('a')).toHaveAttribute('href', '/sklep');
+  await expect(page.getByTestId('announce').locator('a')).toHaveAttribute('href', '/#drop-list');
   // Locale-aware: an English visitor stays in English.
-  await page.goto('/en');
-  await expect(page.getByTestId('announce').locator('a')).toHaveAttribute('href', '/en/sklep');
+  await page.goto('/en/sklep');
+  await page.getByTestId('announce').locator('a').click();
+  await expect(page).toHaveURL(/\/en\/?#drop-list$/);
+  await expect(page.getByTestId('home-drop-list')).toBeInViewport();
 });
 
 test('@ci homepage shows purchasable pieces with prices right under the hero', async ({ page }) => {

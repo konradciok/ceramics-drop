@@ -2,7 +2,8 @@ import { Link } from '@/i18n/navigation';
 
 /**
  * Announcement bar (server component). During a drop it points every page at
- * the shop (`/sklep`); the locale-aware Link keeps `/en`, `/es`, `/de`
+ * the shop (`/sklep`), between drops at the next-drop sign-up on the homepage;
+ * the locale-aware Link keeps `/en`, `/es`, `/de`
  * visitors in their language.
  */
 type Props = { text: string; href: string };

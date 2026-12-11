@@ -43,9 +43,8 @@ describe.each(LOCALES)('home copy (%s)', (locale) => {
     }
   });
 
-  test('the announcement bar promotes the drop, not the print shop', () => {
-    // The bar links to /sklep (Header.tsx); the storefront no longer links to
-    // the print shop anywhere.
+  test('the announcement bar is about the drop, not the print shop', () => {
+    // The storefront no longer links to the print shop anywhere.
     expect((messages.announce as string).length).toBeGreaterThan(0);
     expect(messages.announce).not.toContain('anna-ciok.com');
   });
