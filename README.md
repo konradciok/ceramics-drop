@@ -15,7 +15,7 @@ separate Shopify store ([anna-ciok.com](https://anna-ciok.com)); there is no pri
 - **Cloudflare Workers** via OpenNext (Workers Builds deploys on every push to `main`), with a 15-minute cron in `worker.ts`
 - **Supabase** — inventory/reservation state, orders, catalogue tables (`CATALOG_SOURCE=db` in prod), customer accounts (server-only Auth)
 - **Stripe** — embedded Payment Element checkout in PLN/EUR/GBP (BLIK, P24, Bizum, cards); webhook-driven fulfilment
-- **InPost lockers**, shipped from mainland Spain: **Sendcloud** for every country except Poland; Poland keeps the ShipX channel
+- **InPost lockers**, shipped from mainland Spain: **Sendcloud** for ES, PT, FR, DE, BE, NL and IT; Poland keeps the ShipX channel (labels made by hand)
 - **next-intl** — four locales: `/` (PL, default), `/en`, `/es`, `/de`; display currency from a `currency_pref` cookie, not the locale
 - **Zustand** cart (tokens, no quantities), GA4 + Meta via GTM behind Consent Mode v2
 
