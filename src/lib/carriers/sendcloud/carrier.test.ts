@@ -80,7 +80,7 @@ describe('sendcloudCarrier', () => {
     expect(body.ship_with.properties.shipping_option_code).toBe('inpost_es:locker');
     expect(body.from_address).toEqual({ sender_address_id: 9 });
     expect(body.external_reference_id).toBe(`${order.id}:1`);
-    expect(shipment).toEqual({ id: 'shp-1', trackingNumber: 'ESTRK1', status: 'confirmed', trackingUrl: announced.parcels[0].tracking_url });
+    expect(shipment).toEqual({ id: 'shp-1', trackingNumber: 'ESTRK1', status: 'confirmed', trackingUrl: announced.parcels[0].tracking_url, failure: null });
   });
 
   it('fails closed (non-retryable) for a lane without a verified shipping option', async () => {
@@ -95,6 +95,25 @@ describe('sendcloudCarrier', () => {
     expect(c.announceShipment).not.toHaveBeenCalled();
   });
 
+  it('reports a 2xx announce the carrier refused, keeping the shipment id', async () => {
+    const refused = {
+      id: 'shp-2',
+      parcels: [{ id: 78, status: { code: 'ANNOUNCEMENT_FAILED', message: 'Announcement Failed' } }],
+      errors: [{ code: 'parcel_announcement_error', detail: 'Service error' }],
+    };
+    const unknownStatus = { ...refused, parcels: [{ id: 78, status: { code: 'SOMETHING_NEW' } }] };
+    for (const shipment of [refused, unknownStatus]) {
+      // existing: true = the 409 replay, which returns the same failed shipment.
+      const c = client({ announceShipment: vi.fn().mockResolvedValue({ shipment, existing: true }) });
+      const result = await sendcloudCarrier({ client: c, senderAddressId: 9, parcelFor: vi.fn().mockResolvedValue(parcel) })
+        .create(order, { adoptExisting: true });
+
+      expect(result).toMatchObject({ id: 'shp-2', status: 'created', failure: { code: 'announcement_failed' } });
+      expect(result.failure!.message).toContain('Service error');
+      expect(isRetryableShipmentError(result.failure)).toBe(false);
+    }
+  });
+
   it('reads the label of the first parcel and cancels by shipment id', async () => {
     const c = client();
     const carrier = sendcloudCarrier({ client: c, senderAddressId: 9, parcelFor: vi.fn() });
@@ -107,9 +126,9 @@ describe('sendcloudCarrier', () => {
     expect(c.cancelShipment).toHaveBeenCalledWith('shp-1');
   });
 
-  it('treats a repeat cancel of an already-cancelled shipment as done', async () => {
+  it('treats a refused cancel of a cancelled or never-announced shipment as done', async () => {
     const refused = new SendcloudApiError('POST', '/shipments/shp-1/cancel', 409, '{"errors":[{"code":"conflict"}]}');
-    for (const status of [{ id: 2000, message: 'Cancelled' }, { code: 'CANCELLATION_REQUESTED', message: 'Cancellation requested' }]) {
+    for (const status of [{ id: 2000, message: 'Cancelled' }, { code: 'CANCELLATION_REQUESTED', message: 'Cancellation requested' }, { code: 'ANNOUNCEMENT_FAILED' }]) {
       const c = client({
         cancelShipment: vi.fn().mockRejectedValue(refused),
         getShipment: vi.fn().mockResolvedValue({ id: 'shp-1', parcels: [{ id: 77, status }] }),

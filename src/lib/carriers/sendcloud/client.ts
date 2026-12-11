@@ -29,6 +29,8 @@ export type SendcloudShipment = {
   order_number?: string | null;
   external_reference_id?: string | null;
   parcels?: SendcloudParcel[];
+  /** Carrier errors — an announce can answer 2xx and still carry these. */
+  errors?: Array<{ code?: string | null; detail?: string | null }> | null;
   [key: string]: unknown;
 };
 

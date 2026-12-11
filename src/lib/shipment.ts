@@ -6,6 +6,7 @@
  * route, the admin actions and the orders CLI wire the real Supabase
  * persistence and a carrier adapter (src/lib/carriers/).
  */
+import * as Sentry from '@sentry/nextjs';
 import { needsShipment } from '@/lib/delivery/validate';
 import { shippingChannelOf } from '@/lib/carriers/channel';
 import { SHIPX_AUTOMATIC_SHIPMENTS } from '@/lib/delivery/destinations';
@@ -76,6 +77,17 @@ export async function createOrderShipment(
     status: shipment.status,
     trackingUrl: shipment.trackingUrl ?? null,
   });
+
+  if (shipment.failure) {
+    // Alert here, not only in the callers: the id is saved, so a retry sees an
+    // existing shipment and succeeds — a gift-card-paid order would never alert.
+    Sentry.captureException(shipment.failure, {
+      level: 'error',
+      tags: { event: 'createOrderShipment_failed' },
+      extra: { orderId: order.id, shipmentId: shipment.id },
+    });
+    throw shipment.failure;
+  }
 
   await carrier.complete(
     {

@@ -71,6 +71,11 @@ export function mapSendcloudStatus(status: SendcloudStatus | null | undefined): 
   return typeof status.id === 'number' ? (BY_ID[status.id] ?? null) : null;
 }
 
+/** The carrier refused the parcel: the shipment exists in Sendcloud, but without a label. */
+export function isAnnouncementFailed(status: SendcloudStatus | null | undefined): boolean {
+  return [normalise(status?.code), normalise(status?.message)].includes('announcement failed');
+}
+
 const RANK: Record<string, number> = {
   created: 0,
   [LABEL_READY_STATUS]: 1,
