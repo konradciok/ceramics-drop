@@ -819,27 +819,31 @@ export async function POST(req: Request) {
       return newSale;
     },
     releaseHold: async (pi) => {
-      const { data } = await supabase
+      type HeldOrder = { id: string; private_sale_id: string | null; promo_code: string | null };
+      // Both lookups throw on a DB error so Stripe redelivers: a swallowed error
+      // read as "no order" and answered 200 with the pieces still reserved.
+      const { data, error } = await supabase
         .from('orders')
         .update({ status: 'failed' })
         .eq('payment_intent_id', pi)
         .eq('status', 'pending')
         .select('id, private_sale_id, promo_code');
-      const rows = data as Array<{ id: string; private_sale_id: string | null; promo_code: string | null }> | null;
+      if (error) throw new Error(`releaseHold pending→failed update failed for ${pi}: ${error.message}`);
+      let order = (data as HeldOrder[] | null)?.[0] ?? null;
       // Retry-safe: on a Stripe re-delivery the order is already `failed`, so the
       // update above matches nothing. Fall back to fetching it (mirrors markPaid's
       // already-processed path) so a release that threw on the first attempt is
       // retried, not silently skipped — otherwise the pieces stay stuck `reserved`.
-      const order =
-        rows?.[0] ??
-        ((
-          await supabase
-            .from('orders')
-            .select('id, private_sale_id, promo_code')
-            .eq('payment_intent_id', pi)
-            .eq('status', 'failed')
-            .maybeSingle()
-        ).data as { id: string; private_sale_id: string | null; promo_code: string | null } | null);
+      if (!order) {
+        const { data: failed, error: lookupErr } = await supabase
+          .from('orders')
+          .select('id, private_sale_id, promo_code')
+          .eq('payment_intent_id', pi)
+          .eq('status', 'failed')
+          .maybeSingle();
+        if (lookupErr) throw new Error(`releaseHold failed-order lookup failed for ${pi}: ${lookupErr.message}`);
+        order = failed as HeldOrder | null;
+      }
       if (order) {
         // Private-sale pieces return to `sold` (never relisted publicly); normal holds relist.
         await releaseReservedPieces(supabase, order);
