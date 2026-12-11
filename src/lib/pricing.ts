@@ -227,23 +227,26 @@ export function shippingOfCurrency(
 
 /**
  * Locker/point price zone for shipping from mainland Spain (owner decision
- * 2026-11-24): `es` = Spain, `eu` = every other destination, Poland included.
+ * 2026-12-11): `es` = Spain and Portugal, `west` = France, Benelux and Italy,
+ * `eu` = the rest (Germany, Poland, Austria). `es` and `eu` keep their original
+ * keys so published `lockers` revisions stay readable.
  */
-export type ShippingZone = 'es' | 'eu';
+export type ShippingZone = 'es' | 'west' | 'eu';
 
 /** Locker price per zone and display currency — the `lockers` CMS resource's shape. */
 export type LockerShippingRates = Record<ShippingZone, Record<Currency, number>>;
 
 /**
- * NEVER DELETE. The seed of the `lockers` resource's published revision 1
- * (supabase/migrations/20261124180000_lockers_shipping_rates.sql —
- * shipping-rates-mapping.test.ts parses it and fails CI if the two disagree)
+ * NEVER DELETE. The three-zone `lockers` revision published by
+ * supabase/migrations/20261211180000_lockers_three_zones.sql
+ * (shipping-rates-mapping.test.ts parses it and fails CI if the two disagree)
  * and the outage / code-mode fallback src/lib/shipping-rates/last-known-good.ts
  * degrades to, exactly like DEFAULT_DOMESTIC_SHIPPING. Each currency is set
  * independently, never FX-derived.
  */
 export const DEFAULT_LOCKER_SHIPPING: LockerShippingRates = {
-  es: { pln: 43, eur: 10, gbp: 9 },
+  es: { pln: 26, eur: 6, gbp: 5 },
+  west: { pln: 43, eur: 10, gbp: 9 },
   eu: { pln: 65, eur: 15, gbp: 13 },
 };
 

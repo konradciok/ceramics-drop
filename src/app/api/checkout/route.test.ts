@@ -90,6 +90,7 @@ type DomesticRates = typeof DEFAULT_DOMESTIC_SHIPPING;
 // price equals the paczkomat column above and every existing amount holds.
 const DEFAULT_LOCKER_SHIPPING = {
   es: { pln: 43, eur: 10, gbp: 9 },
+  west: { pln: 55, eur: 13, gbp: 12 },
   eu: { pln: 20, eur: 5, gbp: 5 },
 };
 const shippingOfCurrency = vi.fn(
@@ -2201,6 +2202,7 @@ describe('POST /api/checkout', () => {
     // price must be read from the lockers zone table.
     const PUBLISHED_LOCKERS = {
       es: { pln: 47, eur: 12, gbp: 11 },
+      west: { pln: 59, eur: 14, gbp: 12 },
       eu: { pln: 71, eur: 17, gbp: 15 },
     };
 

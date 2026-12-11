@@ -13,6 +13,7 @@ import { registryProductsByCategory } from '@/lib/products';
 import { productSchema } from '@/lib/seo/structured-data';
 import { CODE_SHIPPING_RATES, type ShippingRatesBundle } from './last-known-good';
 import { deliveryRatesFor } from './delivery-rates';
+import { DESTINATIONS, type DestinationCountry } from '@/lib/delivery/destinations';
 import { checkoutCharge } from '@/lib/checkout-charge';
 import { cartShippingEstimate } from '@/lib/checkout-client';
 import { pdpDeliveryQuote } from '@/lib/pdp-delivery';
@@ -33,6 +34,7 @@ const PUBLISHED: ShippingRatesBundle = {
   ) as InternationalShippingRates,
   lockers: {
     es: { pln: 47, eur: 12, gbp: 11 },
+    west: { pln: 59, eur: 14, gbp: 12 },
     eu: { pln: 71, eur: 17, gbp: 15 },
   },
 };
@@ -60,7 +62,7 @@ describe('fixture sanity', () => {
     }
     expect(PUBLISHED.domestic.pln.paczkomat).not.toBe(CODE_SHIPPING_RATES.domestic.pln.paczkomat);
     expect(PUBLISHED.domestic.eur.kurier).not.toBe(CODE_SHIPPING_RATES.domestic.eur.kurier);
-    for (const zone of ['es', 'eu'] as const) {
+    for (const zone of ['es', 'west', 'eu'] as const) {
       for (const currency of ['pln', 'eur', 'gbp'] as const) {
         expect(PUBLISHED.lockers[zone][currency]).not.toBe(CODE_SHIPPING_RATES.lockers[zone][currency]);
       }
@@ -82,9 +84,9 @@ describe('JSON-LD', () => {
   it('ceramic PDP lists each country\'s published locker zone rate (PLN for pl, EUR otherwise)', () => {
     const product = registryProductsByCategory('kubki')[0];
     // Locker only while courier delivery is switched off (COURIER_ENABLED = false);
-    // Spain is the 'es' zone, every other country the 'eu' zone (parcels leave from Spain).
+    // the country-to-zone map itself is pinned in destinations.test.ts.
     const expected = (currency: 'pln' | 'eur') => (d: OfferShipping) =>
-      PUBLISHED.lockers[d.shippingDestination.addressCountry === 'ES' ? 'es' : 'eu'][currency];
+      PUBLISHED.lockers[DESTINATIONS[d.shippingDestination.addressCountry as DestinationCountry].zone][currency];
     const pl = shippingOf(productSchema({ product, locale: 'pl' as Locale, t, tRaw, shipping: PUBLISHED }) as never);
     expect(pl.length).toBeGreaterThan(1);
     expect(pl.map((d) => d.shippingRate.value)).toEqual(pl.map(expected('pln')));

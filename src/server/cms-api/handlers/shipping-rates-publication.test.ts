@@ -164,7 +164,7 @@ describe('shippingRatesPublicationPostRoute', () => {
     expect((await res.json()).fieldErrors).toHaveProperty('gb_framed_eur');
     expect(rpc).not.toHaveBeenCalled();
   });
-  it('validates the lockers resource against its own 6 zone keys', async () => {
+  it('validates the lockers resource against its own 9 zone keys', async () => {
     const lockers = buildShippingRateFields('lockers', RATES);
     currentIs(2, lockers.map((f) => (f.key === 'es_eur' ? { ...f, value: '-1' } : f)), 'lockers');
     const rpc = vi.fn();

@@ -9,7 +9,7 @@ The live CMS resource (served by the `CmsApi` entrypoint, `/v1/shipping-rates`):
 
 | Resource id | Track | Shape |
 |---|---|---|
-| `lockers` | ceramics shipped from Spain (InPost lockers / points) — **the locker price buyers see and pay** | price zone `es` (Spain) / `eu` (every other destination, Poland included) × PLN / EUR / GBP. Seeded 2026-11-24 (`20261124180000`). A destination's zone is `DESTINATIONS[country].zone` in `src/lib/delivery/destinations.ts`; today every order ships to Poland, so the `eu` zone is the live price. |
+| `lockers` | ceramics shipped from Spain (InPost lockers / points) — **the locker price buyers see and pay** | price zone `es` (Spain, Portugal) / `west` (France, Belgium, Netherlands, Italy) / `eu` (Germany, Poland) × PLN / EUR / GBP. Seeded 2026-11-24 with two zones (`20261124180000`); three zones since `20261211180000`. A destination's zone is `DESTINATIONS[country].zone` in `src/lib/delivery/destinations.ts`. Moving a country to another zone is a code and copy change (`shipping.s1Li1` / `s1Li1d` / `s1Li1c`, `pdp.lockerZone*`); changing a price is only a publish. Revisions saved before the `west` zone existed cannot be published again as they are: they lack its three keys. |
 | `domestic` | ceramics (InPost) — courier and studio pickup only | per currency (PLN / EUR / GBP) × `paczkomat` / `kurier` / `odbior`. Its **`paczkomat` column is no longer read**: the locker price comes from `lockers`. `kurier` and `odbior` are switched off at checkout (`COURIER_ENABLED`, `STUDIO_PICKUP_ENABLED`). |
 
 The print-only `international` resource (Prodigi, per destination country) is
@@ -35,7 +35,7 @@ price from the destination's `lockers` zone, courier and pickup from `domestic`:
 
 - cart, ceramic PDP delivery block
 - ceramic JSON-LD `shippingDetails`
-- the `/dostawa-i-zwroty` copy (`{locker}` / `{courier}`, `src/lib/shipping-copy.ts`)
+- the `/dostawa-i-zwroty` copy (`{lockerEs}` / `{lockerWest}` / `{lockerEu}` / `{courier}`, `src/lib/shipping-copy.ts`)
 
 `src/lib/shipping-rates/display-parity.test.ts` fails CI if a surface goes back
 to the constants. No copy in `messages/*.json` needs editing when rates change.

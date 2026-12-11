@@ -16,7 +16,7 @@ integration becomes one adapter in a carrier layer. New orders go through
 | # | Decision |
 |---|---|
 | 1 | Launch **every country** InPost serves from Spain to lockers/points: **ES, PT, FR, DE, AT, BE, NL, LU, IT, PL** (PL: see open decision A) |
-| 2 | Locker price **Spain 10 €**, **every other country 15 €** (PLN/GBP figures: §5) |
+| 2 | Locker price **Spain 10 €**, **every other country 15 €** (PLN/GBP figures: §5). *Superseded 2026-12-11: three zones, 6 / 10 / 15 € (`docs/agent-context/pricing-shipping.md`).* |
 | 3 | Delivery promise for Spain: **4 business days** |
 | 4 | All parcels are handed over at an InPost locker/point **in mainland Spain**, including parcels to Poland |
 | 5 | Integration through **Sendcloud**, which is InPost Spain's own route for shops under ~7,000 parcels/year |

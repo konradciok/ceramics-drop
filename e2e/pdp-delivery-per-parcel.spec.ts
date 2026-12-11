@@ -9,7 +9,8 @@ import { resetCart, appendToCart, goToCart, dismissConsent, mockGeowidget, sel }
  * @ci-safe — display only. Every piece is purchasable thanks to
  * E2E_CERAMIC_SALE_FIXTURE (playwright.config.ts); `next start` sends no
  * CF-IPCountry and has no CMS, so the code shipping table applies: kubki
- * PLN 95 / EUR 25, lockers Spain PLN 43 / EUR 10, other countries PLN 65 / EUR 15.
+ * PLN 95 / EUR 25, lockers by zone: ES+PT EUR 6, FR+BE+NL+IT EUR 10,
+ * DE+PL PLN 65 / EUR 15.
  */
 
 const PIECE = 'k01';
@@ -42,8 +43,8 @@ test.describe('PDP delivery: this visitor, per parcel @ci', () => {
     await expect(row.locator('span').first()).toHaveText(/Spain/);
     // Spain's lane is the mainland and the Balearics (T10): the row says so.
     await expect(row.locator('span').first()).toContainText('Balearic');
-    await expect(row.locator('span').nth(1)).toHaveText(/^10\s*€$/);
-    await expect(page.getByTestId('pdp-est-total')).toHaveText(/^35\s*€$/);
+    await expect(row.locator('span').nth(1)).toHaveText(/^6\s*€$/);
+    await expect(page.getByTestId('pdp-est-total')).toHaveText(/^31\s*€$/);
     await expect(page.getByTestId('pdp-per-parcel')).toContainText('up to 4 business days');
   });
 
@@ -51,9 +52,10 @@ test.describe('PDP delivery: this visitor, per parcel @ci', () => {
     await page.goto(`/en${PDP}`);
     const block = page.getByTestId('pdp-delivery');
     await expect(block).toHaveAttribute('data-country-known', 'false');
-    await expect(block.locator('.pdp-delivery-opts li')).toHaveCount(2);
+    await expect(block.locator('.pdp-delivery-opts li')).toHaveCount(3);
     await expect(block.getByTestId('pdp-locker-es').locator('span').first()).toContainText('Balearic');
-    await expect(block.getByTestId('pdp-locker-es').locator('span').nth(1)).toHaveText(/^10\s*€$/);
+    await expect(block.getByTestId('pdp-locker-es').locator('span').nth(1)).toHaveText(/^6\s*€$/);
+    await expect(block.getByTestId('pdp-locker-west').locator('span').nth(1)).toHaveText(/^10\s*€$/);
     await expect(block.getByTestId('pdp-locker-eu').locator('span').nth(1)).toHaveText(/^15\s*€$/);
     await expect(block.locator('.pdp-delivery-est .k')).toHaveText('Estimated from');
     await expect(page.getByTestId('pdp-per-parcel')).toContainText('whole parcel');

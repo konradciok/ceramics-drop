@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, beforeAll, vi } from 'vitest';
 import type { Product } from '@/lib/types';
+import { DESTINATIONS, type DestinationCountry } from '@/lib/delivery/destinations';
 vi.mock('@/lib/ceramic-sale-state', () => ({
   withCeramicSaleState: async (products: Product[]) => products.map((p) => ({ ...p, onlineAvailable: !p.sold && !p.showroom })),
 }));
@@ -71,7 +72,7 @@ function expectShippingPerCountry(details: ShippingDetail[] | undefined, currenc
   details?.forEach((rate) => {
     const spain = rate.shippingDestination.addressCountry === 'ES';
     expect(rate.shippingRate.currency).toBe(currency);
-    expect(rate.shippingRate.value).toBe(CODE_SHIPPING_RATES.lockers[spain ? 'es' : 'eu'][key]);
+    expect(rate.shippingRate.value).toBe(CODE_SHIPPING_RATES.lockers[DESTINATIONS[rate.shippingDestination.addressCountry as DestinationCountry].zone][key]);
     expect(rate.deliveryTime?.handlingTime).toMatchObject({ minValue: 0, maxValue: 2 });
     expect(rate.deliveryTime?.transitTime).toMatchObject({ minValue: 1, maxValue: spain ? 4 : 7 });
   });

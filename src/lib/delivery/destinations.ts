@@ -63,17 +63,17 @@ function sendcloudLane(
 
 export const DESTINATIONS: Record<DestinationCountry, Destination> = {
   ES: sendcloudLane('ES', 'es', 4, INPOST_ES_NATIONAL),
-  PT: sendcloudLane('PT', 'eu', 7, INPOST_ES_INTERNATIONAL),
-  FR: sendcloudLane('FR', 'eu', 7, INPOST_ES_INTERNATIONAL),
+  PT: sendcloudLane('PT', 'es', 7, INPOST_ES_INTERNATIONAL),
+  FR: sendcloudLane('FR', 'west', 7, INPOST_ES_INTERNATIONAL),
   DE: sendcloudLane('DE', 'eu', 7, INPOST_ES_INTERNATIONAL),
   // No Sendcloud option from Spain to Austria (lane check 2026-11-24).
   AT: sendcloudLane('AT', 'eu', 7, null),
-  BE: sendcloudLane('BE', 'eu', 7, INPOST_ES_INTERNATIONAL),
-  NL: sendcloudLane('NL', 'eu', 7, INPOST_ES_INTERNATIONAL),
+  BE: sendcloudLane('BE', 'west', 7, INPOST_ES_INTERNATIONAL),
+  NL: sendcloudLane('NL', 'west', 7, INPOST_ES_INTERNATIONAL),
   // An option exists, but the point search found no InPost ES points in
   // Luxembourg — a buyer could never pick one, so the lane stays closed.
-  LU: sendcloudLane('LU', 'eu', 7, null),
-  IT: sendcloudLane('IT', 'eu', 7, INPOST_ES_INTERNATIONAL),
+  LU: sendcloudLane('LU', 'west', 7, null),
+  IT: sendcloudLane('IT', 'west', 7, INPOST_ES_INTERNATIONAL),
   // Sendcloud has no Spain → Poland lane: Poland keeps the ShipX channel and
   // the InPost Poland Geowidget, labelled by hand (SHIPX_AUTOMATIC_SHIPMENTS).
   PL: {

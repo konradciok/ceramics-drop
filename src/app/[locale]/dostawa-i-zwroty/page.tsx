@@ -34,7 +34,7 @@ export default async function Page({ params }: Props) {
   setRequestLocale(locale);
 
   const [t, shippingRates] = await Promise.all([getTranslations({ locale }), getShippingRatesForDisplay()]);
-  // {lockerEs} / {lockerEu} / {courier}: the published prices, never numbers typed into the copy.
+  // {lockerEs} / {lockerWest} / {lockerEu} / {courier}: the published prices, never numbers typed into the copy.
   const shipPrices = shippingCopyValues(locale, shippingRates);
   const freeFrom = shippingCopyFreeFrom(locale);
 
@@ -75,6 +75,7 @@ export default async function Page({ params }: Props) {
             <p>{t.rich('shipping.s1P', richTags)}</p>
             <ul className="bullets">
               <li>{t('shipping.s1Li1', shipPrices)}</li>
+              <li>{t('shipping.s1Li1d', shipPrices)}</li>
               <li>{t('shipping.s1Li1c', shipPrices)}</li>
               {freeFrom && <li data-testid="shipping-free-from">{t('shipping.s1LiFree', { freeFrom })}</li>}
               {COURIER_ENABLED && <li>{t('shipping.s1Li1b', shipPrices)}</li>}

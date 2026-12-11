@@ -16,9 +16,9 @@ import type { LockerShippingRates } from './pricing';
 // the constants instead would fail.
 const SHIPPING: ShippingRatesBundle = {
   ...CODE_SHIPPING_RATES,
-  lockers: { es: { pln: 47, eur: 12, gbp: 11 }, eu: { pln: 71, eur: 17, gbp: 15 } } as LockerShippingRates,
+  lockers: { es: { pln: 47, eur: 12, gbp: 11 }, west: { pln: 59, eur: 14, gbp: 12 }, eu: { pln: 71, eur: 17, gbp: 15 } } as LockerShippingRates,
 };
-const COUNTRIES = ['ES', 'PT', 'DE', 'PL'] as const;
+const COUNTRIES = ['ES', 'PT', 'FR', 'DE', 'PL'] as const;
 const OFF = { courierEnabled: false, pickupEnabled: false };
 
 describe('pdpDeliveryQuote', () => {
@@ -39,6 +39,7 @@ describe('pdpDeliveryQuote', () => {
     const q = pdpDeliveryQuote({ item: 22, currency: 'gbp', shipping: SHIPPING, countries: COUNTRIES, visitor: { country: 'ES', known: false }, ...OFF });
     expect(q.rows).toEqual([
       { kind: 'locker-zone', zone: 'es', multiZone: true, price: 11 },
+      { kind: 'locker-zone', zone: 'west', multiZone: true, price: 12 },
       { kind: 'locker-zone', zone: 'eu', multiZone: true, price: 15 },
     ]);
     expect(q.total).toBe(22 + 11);
@@ -86,6 +87,7 @@ describe('pdpDeliveryQuote', () => {
       const guessed = pdpDeliveryQuote({ item: 88, currency: 'eur', shipping: SHIPPING, countries: COUNTRIES, visitor: { country: 'ES', known: false }, ...OFF });
       expect(guessed.rows).toEqual([
         { kind: 'locker-zone', zone: 'es', multiZone: true, price: 0 },
+        { kind: 'locker-zone', zone: 'west', multiZone: true, price: 0 },
         { kind: 'locker-zone', zone: 'eu', multiZone: true, price: 0 },
       ]);
       expect(guessed.total).toBe(88);

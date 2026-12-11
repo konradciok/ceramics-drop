@@ -13,21 +13,22 @@ export function shippingCopyCurrency(locale: string): Currency {
 }
 
 /**
- * ICU values for `shipping.s1Li1` ({lockerEs}), `shipping.s1Li1c` ({lockerEu})
- * and the courier line `shipping.s1Li1b` ({courier}, shown only with
- * COURIER_ENABLED), formatted from the CMS-published tables checkout charges
- * from (getShippingRatesForDisplay) — so the copy can never drift from them.
- * The locker prices are the two `lockers` zones: Spain, and every other
- * country checkout ships to.
+ * ICU values for `shipping.s1Li1` ({lockerEs}), `shipping.s1Li1d` ({lockerWest}),
+ * `shipping.s1Li1c` ({lockerEu}) and the courier line `shipping.s1Li1b`
+ * ({courier}, shown only with COURIER_ENABLED), formatted from the
+ * CMS-published tables checkout charges from (getShippingRatesForDisplay) — so
+ * the copy can never drift from them.
+ * The locker prices are the three `lockers` zones (ShippingZone).
  */
 export function shippingCopyValues(
   locale: string,
   rates: Pick<ShippingRatesBundle, 'domestic' | 'lockers'>,
-): { lockerEs: string; lockerEu: string; courier: string } {
+): { lockerEs: string; lockerWest: string; lockerEu: string; courier: string } {
   const currency = shippingCopyCurrency(locale);
   const { fmt } = currencyFormatter(currency);
   return {
     lockerEs: fmt(rates.lockers.es[currency]),
+    lockerWest: fmt(rates.lockers.west[currency]),
     lockerEu: fmt(rates.lockers.eu[currency]),
     courier: fmt(rates.domestic[currency].kurier),
   };

@@ -155,7 +155,7 @@ export function parseShippingRateFields(rateId: ShippingRateId, fields: Field[])
   }
 
   if (rateId === 'lockers') {
-    const rates = { es: {}, eu: {} } as LockerShippingRates;
+    const rates = { es: {}, west: {}, eu: {} } as LockerShippingRates;
     for (const def of SHIPPING_RATE_FIELD_DEFS.lockers) {
       if (def.rateId !== 'lockers') continue;
       rates[def.zone][def.currency] = numbers.get(def.key) as number;
