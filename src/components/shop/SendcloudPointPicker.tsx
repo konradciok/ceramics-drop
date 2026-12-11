@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 /**
  * Sendcloud's hosted service point picker (InPost España lockers and Punto Pack
  * points) for the Sendcloud-channel countries. The picker opens as Sendcloud's
- * own overlay — an iframe from embed.sendcloud.sc, allowed in the CSP
+ * own overlay — an iframe from servicepoints.sendcloud.sc, allowed in the CSP
  * (src/middleware.ts) — and hands the chosen point back through a callback.
  *
  * The browser's view of the point is only a display hint: checkout sends the
@@ -23,6 +23,8 @@ import { useEffect, useRef, useState } from 'react';
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_SENDCLOUD_PUBLIC_KEY ?? '';
 const SCRIPT_SRC = 'https://embed.sendcloud.sc/spp/1.0.0/api.min.js';
 const LOAD_TIMEOUT_MS = 8000;
+/** The id the SDK gives its overlay's iframe. */
+const OVERLAY_FRAME_ID = 'sendcloudshipping_service_point_map';
 
 /** The point the picker returned, as the cart shows it. */
 export type SendcloudPickedPoint = {
@@ -214,6 +216,14 @@ export function SendcloudPointPicker({
         console.warn('[sendcloud-picker]', errors.join(', '));
       },
     );
+    // The SDK's iframe carries no `allow`, so the Permissions-Policy header alone
+    // does not pass the buyer's location on to the map. Browsers read `allow` when
+    // a navigation starts, and the SDK has already started one — hence the reload.
+    const frame = document.getElementById(OVERLAY_FRAME_ID);
+    if (frame instanceof HTMLIFrameElement) {
+      frame.allow = 'geolocation';
+      frame.setAttribute('src', frame.src);
+    }
   }
 
   return (

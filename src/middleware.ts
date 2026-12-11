@@ -93,12 +93,17 @@ async function refreshKontoSession(
   return response;
 }
 
+// The frames the pickup-point maps run in (InPost Geowidget, Sendcloud picker).
+// Their scripts load from other hosts. Location also needs `self`: a page can
+// only delegate what it may use.
+const PICKUP_MAP_FRAMES = ['https://geowidget-app.inpost.pl', 'https://servicepoints.sendcloud.sc'];
+
 const SECURITY_HEADERS: Record<string, string> = {
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
   'X-Frame-Options': 'SAMEORIGIN',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Permissions-Policy': `camera=(), microphone=(), geolocation=(self ${PICKUP_MAP_FRAMES.map((o) => `"${o}"`).join(' ')})`,
   'Reporting-Endpoints': 'csp="/api/csp-report"',
   // Report-only first so it can't break Stripe/GTM/GA/Meta/InPost/Clarity; tighten + enforce after observing reports.
   'Content-Security-Policy-Report-Only': [
@@ -107,7 +112,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     "style-src 'self' 'unsafe-inline' https://geowidget.inpost.pl",
     "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com https://www.facebook.com https://*.clarity.ms",
     "connect-src 'self' https://api.stripe.com https://*.google-analytics.com https://*.googletagmanager.com https://api-shipx-pl.easypack24.net https://*.supabase.co https://*.clarity.ms",
-    "frame-src https://js.stripe.com https://geowidget.inpost.pl https://embed.sendcloud.sc",
+    `frame-src https://js.stripe.com https://geowidget.inpost.pl https://embed.sendcloud.sc ${PICKUP_MAP_FRAMES.join(' ')}`,
     "font-src 'self'",
     "base-uri 'self'",
     "form-action 'self'",

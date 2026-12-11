@@ -55,6 +55,11 @@ async function mockSendcloudPicker(
             opened.push(config);
             if (answer !== 'immediate') {
               overlayUp = true;
+              // Like the SDK's overlay: an iframe with this id and no `allow`.
+              const frame = document.createElement('iframe');
+              frame.id = 'sendcloudshipping_service_point_map';
+              frame.src = 'about:blank';
+              document.body.appendChild(frame);
               if (answer === 'invalid-event') onFailure(['Invalid event type']);
               return;
             }
@@ -64,6 +69,7 @@ async function mockSendcloudPicker(
             // Same failure as embed.sendcloud.sc's removeServicePointPicker.
             if (!overlayUp) throw new TypeError("Cannot read properties of null (reading 'remove')");
             overlayUp = false;
+            document.getElementById('sendcloudshipping_service_point_map')?.remove();
             w.__sppClosed = (w.__sppClosed as number) + 1;
           },
         },
@@ -188,6 +194,8 @@ test.describe('delivery country + Sendcloud point picker @ci', () => {
       const country = page.getByTestId('delivery-country');
       await country.selectOption('ES');
       await page.getByTestId('choose-locker').click();
+      // The map may ask for the buyer's location.
+      await expect(page.locator('#sendcloudshipping_service_point_map')).toHaveAttribute('allow', 'geolocation');
       await country.selectOption('DE');
 
       // The ES picker's unmount took its open overlay down…
