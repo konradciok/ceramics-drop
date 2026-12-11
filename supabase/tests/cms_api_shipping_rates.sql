@@ -17,7 +17,8 @@ select plan(37);
 
 -- Backfill ---------------------------------------------------------------------
 -- 'lockers' (20261124180000_lockers_shipping_rates.sql) is the third resource;
--- its own assertions live in supabase/tests/lockers_shipping_rates.sql.
+-- its own assertions live in supabase/tests/lockers_shipping_rates.sql. It alone
+-- has a second revision (20261211180000_lockers_three_zones.sql).
 select is(
   (select count(*)::integer from shipping_rates),
   3,
@@ -32,20 +33,20 @@ select is(
 
 select is(
   (select count(*)::integer from shipping_rate_drafts),
-  3,
-  'backfill: exactly one seeded draft per resource'
+  4,
+  'backfill: one seeded draft per resource, plus the lockers three-zone revision'
 );
 
 select is(
-  (select array_agg(distinct d.revision) from shipping_rate_drafts d),
+  (select array_agg(distinct d.revision) from shipping_rate_drafts d where d.rate_id <> 'lockers'),
   array[1],
   'backfill: both seeded drafts are revision 1'
 );
 
 select is(
   (select array_agg(r.published_revision order by r.id) from shipping_rates r),
-  array[1, 1, 1],
-  'backfill: every row (domestic, international, lockers) is stamped published at revision 1'
+  array[1, 1, 2],
+  'backfill: domestic and international are published at revision 1, lockers at revision 2'
 );
 
 select isnt(
