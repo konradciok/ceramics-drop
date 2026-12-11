@@ -44,10 +44,14 @@ export function toCarrierShipment(shipment: SendcloudShipment): CarrierShipment 
  * Sendcloud answers an announce with 2xx even when the carrier refused the
  * parcel. Errors on a parcel whose status is a known good one do not count.
  */
-function announceFailure(shipment: SendcloudShipment, orderId: string): SendcloudConfigError | null {
+function isRefusedAnnouncement(shipment: SendcloudShipment): boolean {
   const status = shipment.parcels?.[0]?.status;
+  return isAnnouncementFailed(status) || (!!shipment.errors?.length && !mapSendcloudStatus(status));
+}
+
+function announceFailure(shipment: SendcloudShipment, orderId: string): SendcloudConfigError | null {
+  if (!isRefusedAnnouncement(shipment)) return null;
   const error = shipment.errors?.[0];
-  if (!isAnnouncementFailed(status) && (!error || mapSendcloudStatus(status))) return null;
   return new SendcloudConfigError(
     'announcement_failed',
     `order ${orderId}, shipment ${shipment.id}: ${error?.detail ?? error?.code ?? 'no reason given'}`,
@@ -106,7 +110,7 @@ export function sendcloudCarrier(deps: SendcloudCarrierDeps): ShipmentCarrier {
         const shipment = await deps.client.getShipment(shipmentId);
         const status = shipment.parcels?.[0]?.status;
         const pendingCancel = /cancel/i.test(`${status?.code ?? ''} ${status?.message ?? ''}`);
-        if (mapSendcloudStatus(status) !== CANCELED_STATUS && !pendingCancel && !isAnnouncementFailed(status)) throw err;
+        if (mapSendcloudStatus(status) !== CANCELED_STATUS && !pendingCancel && !isRefusedAnnouncement(shipment)) throw err;
       }
     },
   };

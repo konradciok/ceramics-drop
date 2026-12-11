@@ -128,10 +128,15 @@ describe('sendcloudCarrier', () => {
 
   it('treats a refused cancel of a cancelled or never-announced shipment as done', async () => {
     const refused = new SendcloudApiError('POST', '/shipments/shp-1/cancel', 409, '{"errors":[{"code":"conflict"}]}');
-    for (const status of [{ id: 2000, message: 'Cancelled' }, { code: 'CANCELLATION_REQUESTED', message: 'Cancellation requested' }, { code: 'ANNOUNCEMENT_FAILED' }]) {
+    for (const { status, errors } of [
+      { status: { id: 2000, message: 'Cancelled' } },
+      { status: { code: 'CANCELLATION_REQUESTED', message: 'Cancellation requested' } },
+      { status: { code: 'ANNOUNCEMENT_FAILED' } },
+      { status: { code: 'SOMETHING_NEW' }, errors: [{ code: 'parcel_announcement_error' }] },
+    ]) {
       const c = client({
         cancelShipment: vi.fn().mockRejectedValue(refused),
-        getShipment: vi.fn().mockResolvedValue({ id: 'shp-1', parcels: [{ id: 77, status }] }),
+        getShipment: vi.fn().mockResolvedValue({ id: 'shp-1', parcels: [{ id: 77, status }], errors }),
       });
       await expect(sendcloudCarrier({ client: c, senderAddressId: 9, parcelFor: vi.fn() }).cancel!('shp-1')).resolves.toBeUndefined();
     }

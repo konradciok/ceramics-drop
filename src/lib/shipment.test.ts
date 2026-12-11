@@ -444,10 +444,14 @@ describe('createOrderShipment with any carrier', () => {
     const carrier = fakeCarrier({
       create: vi.fn().mockResolvedValue({ id: 'sc-1', trackingNumber: null, status: 'created', failure }),
     });
-    const saveShipment = vi.fn();
-    await expect(
-      createOrderShipment('pi_1', { loadOrder: vi.fn().mockResolvedValue(order), saveShipment, carriers: () => carrier }),
-    ).rejects.toBe(failure);
+    let finishSave!: () => void;
+    const saveShipment = vi.fn(() => new Promise<void>((resolve) => (finishSave = resolve)));
+    const result = createOrderShipment('pi_1', { loadOrder: vi.fn().mockResolvedValue(order), saveShipment, carriers: () => carrier });
+
+    await vi.waitFor(() => expect(saveShipment).toHaveBeenCalled());
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    finishSave();
+    await expect(result).rejects.toBe(failure);
 
     expect(saveShipment).toHaveBeenCalledWith('ord-1', { shipmentId: 'sc-1', trackingNumber: null, status: 'created', trackingUrl: null });
     expect(Sentry.captureException).toHaveBeenCalledWith(failure, expect.objectContaining({ extra: { orderId: 'ord-1', shipmentId: 'sc-1' } }));
