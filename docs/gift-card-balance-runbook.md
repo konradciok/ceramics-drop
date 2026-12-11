@@ -1,6 +1,6 @@
 # Gift-card balance rollout — work in progress
 
-This supplements the implementation plan dated 2026-09-09. It is not a production completion receipt. All migrations and code are currently local.
+This supplements the implementation plan dated 2026-09-09. It is not a production completion receipt: the code and migrations are on `main`, but the rollout steps below were not recorded as verified here.
 
 ## State and invariants
 

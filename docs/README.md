@@ -20,7 +20,7 @@ this index. Audits go in `docs/audits/`. Volatile feature-state facts go in
 | [`copy/2026-11-24-shipping-from-spain.md`](copy/2026-11-24-shipping-from-spain.md) | active | Owner-approved (2026-11-24) shipping copy for shipping from Spain to Polish InPost lockers: PL proposals, 7-day delivery, JSON-LD scope |
 | [`copy/2026-09-09/README.md`](copy/2026-09-09/README.md) | active | PL approval package: preview, full key register, proposed CMS changes and draft documents; not published |
 | [`plans/2026-09-09-studio-copy-sales-model.md`](plans/2026-09-09-studio-copy-sales-model.md) | active | Owner's complete copy and sales-model implementation plan; PL approval gate first |
-| [`plans/2026-11-24-inpost-international-shipping-plan.md`](plans/2026-11-24-inpost-international-shipping-plan.md) | active | Draft: ship every order from mainland Spain to InPost lockers in ten countries via Sendcloud, plus the carrier-layer refactor (owner decisions, research, architecture, PR sequence, set-up checklist) |
+| [`plans/2026-11-24-inpost-international-shipping-plan.md`](plans/2026-11-24-inpost-international-shipping-plan.md) | active | Merged (eight countries live; open items in `STATUS.md`): ship every order from mainland Spain to InPost lockers via Sendcloud, plus the carrier-layer refactor (owner decisions, research, architecture, PR sequence, set-up checklist) |
 | [`plans/2026-11-27-benchmark-aov-plan.md`](plans/2026-11-27-benchmark-aov-plan.md) | active | Work queue from the 2026-11-27 storefront benchmark: Clarity events + masking, family chips on /sklep, size next to the price, free-shipping threshold (engine dark, then switch-on), cart add-ons — one task per PR, with owner decisions and acceptance criteria |
 | [`plans/2026-11-25-conversion-audit-action-plan.md`](plans/2026-11-25-conversion-audit-action-plan.md) | active | Work queue from the 2026-11-25 conversion audits: verified bugs (PL locale not sticking, sold pieces in the shop list, mobile tiles) and storefront improvements, one task per PR, with code pointers and acceptance criteria |
 
@@ -38,6 +38,7 @@ this index. Audits go in `docs/audits/`. Volatile feature-state facts go in
 | [`stripe-operations.md`](stripe-operations.md) | runbook | Stripe operational procedures |
 | [`promo-codes.md`](promo-codes.md) | active | Promo codes: operator runbook (`/admin/promotions`) + technical reference (discount math, redemption lifecycle, analytics contract) |
 | [`gift-cards.md`](gift-cards.md) | active | Gift cards: backend contract (`src/lib/gift-cards.ts`), Option A promo_codes mint/revoke design, checkout/webhook wiring, and the `/karta-podarunkowa` PDP + dedicated checkout |
+| [`gift-card-balance-runbook.md`](gift-card-balance-runbook.md) | runbook | Paying with a gift-card balance: invariants, recovery, refunds, the `spending_enabled` kill switch |
 | [`cms-api-data-model.md`](cms-api-data-model.md) | reference | CMS API (S1) data model: draft/revision/publish, audit log, idempotency ledger |
 | [`cms-api-integration-environment.md`](cms-api-integration-environment.md) | runbook | Provisioning a real cms-ceramics <-> ceramics-drop Service Binding integration environment |
 | [`cms-api-s1-handoff.md`](cms-api-s1-handoff.md) | active | S1 Definition-of-Done handoff: what shipped vs. what still needs an operator or the CMS repo |
