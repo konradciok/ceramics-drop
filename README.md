@@ -1,7 +1,8 @@
 # Anna Ciok Ceramics — storefront
 
-E-commerce storefront for one-of-a-kind ceramics and fine-art prints by Anna Ciok.
-Live at **[anna-ciok.studio](https://anna-ciok.studio)**.
+E-commerce storefront for one-of-a-kind ceramics by Anna Ciok, plus gift cards.
+Live at **[anna-ciok.studio](https://anna-ciok.studio)**. Fine-art prints are sold in a
+separate Shopify store ([anna-ciok.com](https://anna-ciok.com)); there is no print code here.
 
 > **Working with AI agents or contributing?** Start at **[AGENTS.md](AGENTS.md)** — the
 > canonical project context (architecture, commands, conventions). Volatile feature
@@ -11,12 +12,22 @@ Live at **[anna-ciok.studio](https://anna-ciok.studio)**.
 ## Stack
 
 - **Next.js 16** (App Router, webpack builds only — see AGENTS.md § Build system) · **React 19** · **TypeScript**
-- **Cloudflare Workers** via OpenNext (Workers Builds deploys on every push to `main`), with a cron + Cloudflare Queue in `worker.ts`
-- **Supabase** — inventory/reservation state, orders, catalog shadow tables (`CATALOG_SOURCE=db` in prod), customer accounts (server-only Auth)
+- **Cloudflare Workers** via OpenNext (Workers Builds deploys on every push to `main`), with a 15-minute cron in `worker.ts`
+- **Supabase** — inventory/reservation state, orders, catalogue tables (`CATALOG_SOURCE=db` in prod), customer accounts (server-only Auth)
 - **Stripe** — embedded Payment Element checkout in PLN/EUR/GBP (BLIK, P24, Bizum, cards); webhook-driven fulfilment
-- **InPost ShipX** (ceramics shipping) · **Prodigi** (print-on-demand fine-art prints, queued fulfilment)
+- **InPost lockers**, shipped from mainland Spain: **Sendcloud** for every country except Poland; Poland keeps the ShipX channel
 - **next-intl** — four locales: `/` (PL, default), `/en`, `/es`, `/de`; display currency from a `currency_pref` cookie, not the locale
 - **Zustand** cart (tokens, no quantities), GA4 + Meta via GTM behind Consent Mode v2
+
+## Quick start
+
+```bash
+npm ci
+cp .env.example .env.local   # fill in what you need; the file documents every variable
+npm run dev                  # http://localhost:3000
+```
+
+Without `CATALOG_SOURCE` the catalogue comes from the code registry (`src/lib/products.ts`).
 
 ## Commands
 
@@ -31,8 +42,8 @@ npm run preview:cf # OpenNext + Wrangler preview (Workers runtime)
 npm run deploy:cf  # build and deploy to Cloudflare Workers
 ```
 
-The full operational-script catalogue (orders CLI, Prodigi CLI, print-asset
-pipeline, i18n sync, analytics tooling) is in AGENTS.md § Operational scripts.
+Operational scripts (orders CLI, drops, i18n sync, analytics tooling):
+[docs/agent-context/scripts-reference.md](docs/agent-context/scripts-reference.md).
 
 ## Layout
 
@@ -41,22 +52,22 @@ messages/            next-intl catalogs (pl/en/es/de)
 public/uploads/      product images (WebP + variants)
 supabase/            migrations + pgTAP tests
 e2e/                 Playwright specs (@ci / @checkout-edge / @destructive)
-scripts/             operational CLIs (orders, prodigi, print-assets, i18n, gtm…)
+scripts/             operational CLIs (orders, drops, i18n, gtm…)
 src/
   app/[locale]/      storefront routes (collections, PDPs, koszyk, konto, …)
   app/admin/         studio back-office (Cloudflare Access-gated in prod)
-  app/api/           checkout · inventory · webhooks (stripe/inpost/resend/prodigi) · auth · feeds
+  app/api/           checkout · inventory · webhooks (stripe/sendcloud/inpost/resend) · auth · feeds
   components/        layout/ · shop/ · ui/
-  lib/               domain logic (products, prints, pricing, checkout, marketing, admin)
-  server/            third-party fulfilment (Prodigi client + queue pipeline)
+  lib/               domain logic (products, pricing, checkout, carriers, marketing, admin)
+  server/            server-only integrations (CMS API, paid orders, gift-card balance, Sendcloud sync)
   store/cart.ts      Zustand cart
   styles/            design tokens + site CSS
-worker.ts            OpenNext wrapper + cron + queue consumer + Access gate
+worker.ts            OpenNext wrapper + cron + Access gate + CmsApi entrypoint
 ```
 
 ## Status
 
-Live: content-complete, payments-enabled, prints + customer accounts shipped.
+Live in production.
 See [docs/STATUS.md](docs/STATUS.md) for the current feature-state snapshot and
 [CHANGELOG.md](CHANGELOG.md) for releases (managed by release-please).
 

@@ -90,13 +90,14 @@ Zustand store in `src/store/cart.ts`, persisted to `localStorage` under key `acc
    - Persists `orders` + `order_items` rows, then re-runs the reservation RPC to **confirm the hold** before any `client_secret` goes out (a lost hold on a fresh order → `409 unavailable`, or `410 private_sale_invalid` for a dead token; the order is marked `failed` first (pending-only), and the PI is canceled and the hold released only when that update matched the row; a replay never rolls back, because its PI may already be in the buyer's hands; if the hold, or marking the order failed, can't be settled → `409 checkout_in_progress` with order and PI kept). Checkout error paths free a hold only through `release_orphaned_checkout_hold()`, which frees nothing while a `pending`/`paid` order owns it — two POSTs with one attemptId share one hold, so never call `releaseReservedPieces` from checkout
    - Returns `client_secret` to client (or `502` with `{ error: 'stripe_failed' }` if PI creation fails — but `409 checkout_in_progress` when the guarded release itself fails or, on a generic Stripe error, finds a twin's live order; after an `idempotency_error` a live order answers `409 order_conflict`)
 3. **Client:** Stripe PaymentElement completes payment
-4. **Return page (`/koszyk/return`):** Calls `stripe.retrievePaymentIntent()` once on mount via `payment_intent_client_secret` query param; maps status to success/processing/failure — no polling loop
+4. **Return page (`/koszyk/return`):** Calls `stripe.retrievePaymentIntent()` once on mount via `payment_intent_client_secret` query param; maps status to success/processing/failure — no polling loop. A buyer who comes back from a redirect payment (P24, Bizum, 3DS) unpaid keeps the pieces: the cart remembers its open order per tab (`src/lib/open-order.ts`) and moves the hold to a fresh attempt through `/api/checkout/edit` before it prunes or pays
 
 ### Webhook Fulfillment
 
 Detail (full event table, cron sweeps): [docs/agent-context/webhook-fulfilment.md](docs/agent-context/webhook-fulfilment.md). Invariants:
 
 - `handleStripeEvent()` in `src/lib/webhook.ts` serves `/api/stripe/webhook`; every delivery is wrapped in the shared `webhook_events` idempotency ledger. A competing delivery answers **409** on purpose (Stripe redelivers) — do not tune the 409s away.
+- The Stripe account and the Supabase project are **shared with the workshops app** (`workshops.anna-ciok.studio`, repo `konradciok/workshops`): its PaymentIntents carry `metadata.app` and are skipped here (`OTHER_STRIPE_APPS`). This repo owns the migrations for its `workshop*` tables, but no shop code reads or writes them.
 - Event set is `HANDLED_STRIPE_EVENTS`; live subscriptions are drift-gated by `npm run orders -- webhook-config-check`. Ceramic orders → `createShipment` (InPost); gift cards → `fulfilGiftCard`. A paid order carrying a retired print line alerts Sentry (`fulfilment_retired_print_line`) — there is no print fulfilment any more.
 - **API-version ritual** on every `stripe` package bump: update `STRIPE_API_VERSION` in `src/lib/stripe.ts`, update the snapshot webhook endpoint's API version in the Stripe Dashboard in lockstep, then verify with `npm run orders -- webhook-config-check`.
 - Shipments go through a carrier layer (`src/lib/carriers/`): `createOrderShipment` resolves the adapter from `orders.shipping_channel` (NULL reads as `inpost_shipx`). ShipX (InPost Poland) is legacy. Sendcloud (InPost Spain, shipping from mainland Spain) carries every country except Poland (ES, PT, FR, DE, BE, NL, IT — the registry in `src/lib/delivery/destinations.ts`); its signed `/api/sendcloud/webhook` and the cron backstop share `src/server/sendcloud-parcel-update.ts`. Failure classification is `isRetryableShipmentError` (`src/lib/carriers/errors.ts`). Plan: `docs/plans/2026-11-24-inpost-international-shipping-plan.md`.
@@ -127,7 +128,7 @@ Full route list with behaviours: [docs/agent-context/api-routes.md](docs/agent-c
 
 ### Internationalization
 
-Four locales: Polish (default, no prefix), English (`/en`), Spanish (`/es`), German (`/de`). Configured in `src/i18n/routing.ts` (`localePrefix: 'as-needed'`). There is **no separate `gb` locale** — it was merged into `en` (spec `docs/superpowers/specs/2026-07-05-en-gb-locale-merge-design.md`); GBP is a cookie-driven display currency, not a locale. Display currency is decoupled from locale — it comes from the `currency_pref` cookie (see Pricing & Shipping), not the locale. All UI strings — including per-product `notes` — live in `messages/{pl,en,es,de}.json`. Server components use `getTranslations()`, client components use `useTranslations()`. Always import `Link` and `useRouter` from `src/i18n/navigation.ts` (not Next.js directly) to preserve locale.
+Four locales: Polish (default, no prefix), English (`/en`), Spanish (`/es`), German (`/de`). Configured in `src/i18n/routing.ts` (`localePrefix: 'as-needed'`). There is **no separate `gb` locale** — it was merged into `en`; GBP is a cookie-driven display currency, not a locale. Display currency is decoupled from locale — it comes from the `currency_pref` cookie (see Pricing & Shipping), not the locale. All UI strings — including per-product `notes` — live in `messages/{pl,en,es,de}.json`. Server components use `getTranslations()`, client components use `useTranslations()`. Always import `Link` and `useRouter` from `src/i18n/navigation.ts` (not Next.js directly) to preserve locale.
 
 ### Database Schema (Supabase)
 
@@ -140,7 +141,7 @@ Table-by-table schema notes: [docs/agent-context/database-schema.md](docs/agent-
 
 Detail: [docs/agent-context/pricing-shipping.md](docs/agent-context/pricing-shipping.md). Invariants:
 
-- Display currency comes from the `currency_pref` cookie, not the locale (`pl → PLN`; others EUR, switchable to GBP). Minor units are integers: grosze / euro-cents / pence (`toGrosze()` etc.), checkout/Stripe only.
+- Display currency comes from the `currency_pref` cookie, not the locale (`pl → PLN`; others EUR, switchable to GBP). Minor units are integers: grosze / euro-cents / pence (`toMinor()`), checkout/Stripe only.
 - Shipping rates are CMS-published: every surface that displays a shipping price must read `getShippingRatesForDisplay()`, never the `SHIPPING_*` / `DEFAULT_LOCKER_SHIPPING` constants (outage fallback only), and resolve the per-method table through `deliveryRatesFor()` — the locker price comes from the destination's zone in the `lockers` resource, not from `domestic`. (The merchant feeds that also carried these rates are retired, so no Merchant Center re-fetch is needed after a publish.)
 
 ### Analytics & Conversions
