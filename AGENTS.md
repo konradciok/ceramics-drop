@@ -21,6 +21,8 @@ npm run deploy:cf     # Build & deploy to Cloudflare Workers
 npm run optimize-images  # Convert design/uploads/*.png → public/uploads/*.webp
 ```
 
+Standard flow: implement → `npm run lint && npm run typecheck && npm run test` → PR.
+
 Run a single unit test file:
 
 ```bash
