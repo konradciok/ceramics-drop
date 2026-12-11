@@ -63,6 +63,11 @@ export type CarrierShipment = {
   status: string;
   /** https tracking link when the carrier returns one (Sendcloud). */
   trackingUrl?: string | null;
+  /**
+   * Set when the shipment record exists but the carrier refused it (no label).
+   * createOrderShipment saves the id first — a recreate needs it — then throws this.
+   */
+  failure?: Error | null;
 };
 
 /** Where an order's shipment stands once its id is saved — what `complete` needs. */

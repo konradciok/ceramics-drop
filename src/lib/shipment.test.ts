@@ -5,7 +5,7 @@ import { shipxCarrier } from './carriers/inpost-shipx/carrier';
 import type { InPostClient } from './carriers/inpost-shipx/client';
 import type { OrderForShipment, ShipmentCarrier } from './carriers/types';
 
-vi.mock('@sentry/nextjs', () => ({ captureMessage: vi.fn() }));
+vi.mock('@sentry/nextjs', () => ({ captureMessage: vi.fn(), captureException: vi.fn() }));
 
 // ShipX auto-shipments are switched off in production (stock ships from Spain);
 // these tests keep the ShipX path covered for when the flag flips back.
@@ -437,6 +437,25 @@ describe('createOrderShipment with any carrier', () => {
       { orderId: 'ord-1', deliveryMethod: 'paczkomat', shipmentId: 'sc-1', dispatchOrderId: null, deliveryStatus: null },
       { saveDispatchOrderId },
     );
+  });
+
+  it('saves a shipment the carrier refused, then alerts and throws', async () => {
+    const failure = new Error('refused');
+    const carrier = fakeCarrier({
+      create: vi.fn().mockResolvedValue({ id: 'sc-1', trackingNumber: null, status: 'created', failure }),
+    });
+    let finishSave!: () => void;
+    const saveShipment = vi.fn(() => new Promise<void>((resolve) => (finishSave = resolve)));
+    const result = createOrderShipment('pi_1', { loadOrder: vi.fn().mockResolvedValue(order), saveShipment, carriers: () => carrier });
+
+    await vi.waitFor(() => expect(saveShipment).toHaveBeenCalled());
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    finishSave();
+    await expect(result).rejects.toBe(failure);
+
+    expect(saveShipment).toHaveBeenCalledWith('ord-1', { shipmentId: 'sc-1', trackingNumber: null, status: 'created', trackingUrl: null });
+    expect(Sentry.captureException).toHaveBeenCalledWith(failure, expect.objectContaining({ extra: { orderId: 'ord-1', shipmentId: 'sc-1' } }));
+    expect(carrier.complete).not.toHaveBeenCalled();
   });
 
   it('only completes a shipment that is already persisted', async () => {

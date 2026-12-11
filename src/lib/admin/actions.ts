@@ -250,6 +250,9 @@ function friendlyShipmentError(err: unknown): string {
     if (err.code === 'no_shipping_option') {
       return 'Brak zweryfikowanej usługi Sendcloud dla kraju dostawy (src/lib/delivery/destinations.ts).';
     }
+    if (err.code === 'announcement_failed') {
+      return `Przewoźnik odrzucił paczkę — odśwież stronę i użyj „Utwórz nową przesyłkę”. (${err.message})`;
+    }
     if (err.code === 'not_configured') return 'Sendcloud nie jest skonfigurowany (SENDCLOUD_* w env).';
     return err.message;
   }

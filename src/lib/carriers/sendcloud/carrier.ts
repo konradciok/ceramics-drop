@@ -12,7 +12,7 @@ import { destinationFor } from '@/lib/delivery/destinations';
 import { httpsUrlOrNull } from '@/lib/tracking';
 import { SendcloudApiError, SendcloudConfigError } from './errors';
 import { buildAnnounceRequest, type SendcloudParcelSpec } from './payload';
-import { CANCELED_STATUS, mapSendcloudStatus } from './status-map';
+import { CANCELED_STATUS, isAnnouncementFailed, mapSendcloudStatus } from './status-map';
 import type { SendcloudClient, SendcloudShipment } from './client';
 
 export type SendcloudCarrierDeps = {
@@ -40,6 +40,24 @@ export function toCarrierShipment(shipment: SendcloudShipment): CarrierShipment 
   };
 }
 
+/**
+ * Sendcloud answers an announce with 2xx even when the carrier refused the
+ * parcel. Errors on a parcel whose status is a known good one do not count.
+ */
+function isRefusedAnnouncement(shipment: SendcloudShipment): boolean {
+  const status = shipment.parcels?.[0]?.status;
+  return isAnnouncementFailed(status) || (!!shipment.errors?.length && !mapSendcloudStatus(status));
+}
+
+function announceFailure(shipment: SendcloudShipment, orderId: string): SendcloudConfigError | null {
+  if (!isRefusedAnnouncement(shipment)) return null;
+  const error = shipment.errors?.[0];
+  return new SendcloudConfigError(
+    'announcement_failed',
+    `order ${orderId}, shipment ${shipment.id}: ${error?.detail ?? error?.code ?? 'no reason given'}`,
+  );
+}
+
 export function sendcloudCarrier(deps: SendcloudCarrierDeps): ShipmentCarrier {
   const shippingOptionFor = deps.shippingOptionFor ?? registryShippingOption;
 
@@ -63,7 +81,7 @@ export function sendcloudCarrier(deps: SendcloudCarrierDeps): ShipmentCarrier {
         parcel,
       });
       const { shipment } = await deps.client.announceShipment(body);
-      return toCarrierShipment(shipment);
+      return { ...toCarrierShipment(shipment), failure: announceFailure(shipment, order.id) };
     },
 
     async complete() {
@@ -81,7 +99,8 @@ export function sendcloudCarrier(deps: SendcloudCarrierDeps): ShipmentCarrier {
 
     // Idempotent: a repeat cancel (e.g. a recreate retried after the DB clear
     // failed) answers a 4xx for an already-cancelled shipment. Confirm that
-    // state from the shipment itself; any other refusal (delivered, past the
+    // state from the shipment itself — a failed announcement has nothing to
+    // cancel either; any other refusal (delivered, past the
     // 42-day window) still throws.
     async cancel(shipmentId) {
       try {
@@ -91,7 +110,7 @@ export function sendcloudCarrier(deps: SendcloudCarrierDeps): ShipmentCarrier {
         const shipment = await deps.client.getShipment(shipmentId);
         const status = shipment.parcels?.[0]?.status;
         const pendingCancel = /cancel/i.test(`${status?.code ?? ''} ${status?.message ?? ''}`);
-        if (mapSendcloudStatus(status) !== CANCELED_STATUS && !pendingCancel) throw err;
+        if (mapSendcloudStatus(status) !== CANCELED_STATUS && !pendingCancel && !isRefusedAnnouncement(shipment)) throw err;
       }
     },
   };

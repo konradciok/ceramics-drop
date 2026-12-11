@@ -32,12 +32,16 @@ export class SendcloudApiError extends Error {
  * - `manual_packing_required` — the order needs more than one box (a point
  *   shipment carries exactly one parcel) or has nothing to pack.
  * - `not_configured` — SENDCLOUD_* env missing.
+ * - `announcement_failed` — the carrier refused the parcel. Re-announcing under
+ *   the same reference only returns the failed shipment, so an admin recreate
+ *   (which advances the attempt) is the way out.
  */
 export type SendcloudConfigErrorCode =
   | 'no_shipping_option'
   | 'missing_delivery_point'
   | 'manual_packing_required'
-  | 'not_configured';
+  | 'not_configured'
+  | 'announcement_failed';
 
 export class SendcloudConfigError extends Error {
   readonly code: SendcloudConfigErrorCode;
