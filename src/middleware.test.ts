@@ -11,8 +11,15 @@ describe('middleware security headers', () => {
     expect(res.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(res.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
-    expect(res.headers.get('Permissions-Policy')).toBe('camera=(), microphone=(), geolocation=()');
+    // Location only for the page itself and the two pickup-point maps: an empty
+    // geolocation=() silently killed InPost's "use my location" button.
+    expect(res.headers.get('Permissions-Policy')).toBe(
+      'camera=(), microphone=(), geolocation=(self "https://geowidget-app.inpost.pl" "https://servicepoints.sendcloud.sc")',
+    );
     const csp = res.headers.get('Content-Security-Policy-Report-Only') ?? '';
+    const frameSrc = csp.split('; ').find((d) => d.startsWith('frame-src ')) ?? '';
+    expect(frameSrc).toContain('https://geowidget-app.inpost.pl');
+    expect(frameSrc).toContain('https://servicepoints.sendcloud.sc');
     expect(csp).toContain("default-src 'self'");
     // Clarity must be allowlisted (N-9) so a later enforce won't break it.
     expect(csp).toContain('https://*.clarity.ms');
