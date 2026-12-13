@@ -774,6 +774,15 @@ body:has(.pdp-buybar.show) .footer { padding-bottom:120px; }
 .collections-hub-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(18px,2.4vw,32px) clamp(14px,1.6vw,24px); }
 @media (min-width:561px) { .collections-hub-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (min-width:1101px) { .collections-hub-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+
+/* Homepage Instagram grid — 3:4 tiles like Instagram's own profile grid, closed by the follow button. */
+.ig-grid { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(8px,1.2vw,16px); }
+@media (min-width:561px) { .ig-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.ig-tile { position:relative; display:block; aspect-ratio:3/4; overflow:hidden; border-radius:var(--r-sharp); }
+.ig-tile img { width:100%; height:100%; display:block; object-fit:cover; transition:transform .4s var(--ease); }
+.ig-tile:hover img, .ig-tile:focus-visible img { transform:scale(1.03); }
+.ig-tile-play { position:absolute; top:10px; right:12px; color:#fff; font-size:13px; text-shadow:0 1px 4px rgba(0,0,0,.55); pointer-events:none; }
+.ig-follow { display:flex; justify-content:center; margin-top:clamp(24px,3vw,40px); }
 .collection-card { display:flex; flex-direction:column; gap:10px; min-width:0; }
 .collection-card img {
   width:100%; height:auto; display:block; border-radius:var(--r-sharp);

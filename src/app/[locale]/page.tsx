@@ -6,6 +6,7 @@ import { SectionHead } from '@/components/ui/SectionHead';
 import { richTags } from '@/components/ui/richTags';
 import { Icon } from '@/components/ui/Icon';
 import { HomeHero, HOME_DROP_LIST_ID } from '@/components/shop/HomeHero';
+import { InstagramSection } from '@/components/shop/InstagramSection';
 import { FooterNewsletterForm } from '@/components/layout/FooterNewsletterForm';
 import { CollectionCard } from '@/components/shop/CollectionCard';
 import { Gallery } from '@/components/shop/Gallery';
@@ -63,8 +64,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
  * messages fallback), then a row of purchasable pieces from the live drop
  * (with prices, add-to-cart on the tile), then a ceramics-first narrative: a
  * fact marquee, the drop-list signup the hero links to, the artist's practice,
- * a card per ceramic family, a 3-step how-to-buy guide, editorial imagery, and
- * contact.
+ * a card per ceramic family, a 3-step how-to-buy guide, editorial imagery, the
+ * latest Instagram posts, and contact.
  */
 export default async function HomePage({ params, searchParams }: Props) {
   // Dotted paths skip the i18n middleware and reach this page with a junk
@@ -241,6 +242,9 @@ export default async function HomePage({ params, searchParams }: Props) {
           </div>
         </div>
       </section>
+
+      {/* ── INSTAGRAM — latest posts + follow button (cron-synced snapshot) ── */}
+      <InstagramSection />
 
       {/* ── CONTACT BAND ─────────────────────────────────────────── */}
       <section className="section contact" id="kontakt">
