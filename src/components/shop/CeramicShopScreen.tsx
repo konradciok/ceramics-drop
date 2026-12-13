@@ -10,7 +10,6 @@
    Server component; copy comes from the `ceramicShop` namespace.
    ============================================================ */
 import { getTranslations } from 'next-intl/server';
-import { Link } from '@/i18n/navigation';
 import {
   CATEGORIES,
   VISIBLE_CATEGORY_ORDER,
@@ -26,7 +25,7 @@ import { showsShopEmptyNotice } from '@/lib/shop-family';
 import { CollectionCard } from './CollectionCard';
 import { Gallery } from './Gallery';
 import { ShopFamilyChips } from './ShopFamilyChips';
-import { FooterNewsletterForm } from '@/components/layout/FooterNewsletterForm';
+import { BetweenDrops } from './BetweenDrops';
 
 export type CeramicShopFamily = {
   slug: (typeof VISIBLE_CATEGORY_ORDER)[number];
@@ -145,36 +144,12 @@ export async function CeramicShopScreen({
       </section>
 
       {betweenDrops ? (
-        <>
-          {availabilityUnknown ? (
-            <section className="section" data-testid="ceramic-shop-availability-error">
-              <div className="section-inner">
-                <p className="shop-empty">{t('ceramics.availabilityError')}</p>
-              </div>
-            </section>
-          ) : (
-            <section className="section drop-list-band" data-testid="ceramic-shop-between-drops">
-              <div className="section-inner drop-list-band-inner">
-                <div>
-                  <h2 className="section-title">{t('newsletter.nextDropHeading')}</h2>
-                  <p className="lead">{t('ceramicShop.availableEmpty')}</p>
-                </div>
-                <FooterNewsletterForm placement="shop_empty" />
-              </div>
-            </section>
-          )}
-          {archive.length > 0 && (
-            <section className="section ceramic-shop-archive" data-testid="ceramic-shop-archive">
-              <div className="section-inner">
-                <h2 className="gallery-group-head">{t('ceramicShop.archiveTitle')}</h2>
-              </div>
-              <Gallery products={archive} listId="sklep-archive" filterable={false} />
-              <div className="ceramic-shop-archive-cta">
-                <Link className="btn btn-ghost" href="/showroom">{t('ceramicShop.archiveCta')}</Link>
-              </div>
-            </section>
-          )}
-        </>
+        <BetweenDrops
+          archive={archive}
+          availabilityUnknown={availabilityUnknown}
+          placement="shop_empty"
+          listId="sklep-archive"
+        />
       ) : (
         <section className="section ceramic-shop-available" data-testid="ceramic-shop-available">
           <div className="section-inner">

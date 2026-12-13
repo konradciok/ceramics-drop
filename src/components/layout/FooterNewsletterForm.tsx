@@ -15,11 +15,18 @@ type Status = 'idle' | 'submitting' | 'done' | 'error';
  * default; the others are the light-surface drop-list signups placed where
  * demand is lost: `sold_pdp` (every sold PDP), `checkout_success` (the
  * thank-you page after a paid order), `home_hero` (the home band the hero's
- * secondary action points at) and `shop_empty` (/sklep between drops). The
- * placement rides on the analytics event and prefixes the test ids so two
- * forms on one page stay addressable.
+ * secondary action points at), `shop_empty` (/sklep between drops) and
+ * `collection_empty` (a collection page between drops). The placement rides
+ * on the analytics event and prefixes the test ids so two forms on one page
+ * stay addressable.
  */
-export type NewsletterPlacement = 'footer' | 'sold_pdp' | 'checkout_success' | 'home_hero' | 'shop_empty';
+export type NewsletterPlacement =
+  | 'footer'
+  | 'sold_pdp'
+  | 'checkout_success'
+  | 'home_hero'
+  | 'shop_empty'
+  | 'collection_empty';
 
 const TEST_ID_PREFIX: Record<NewsletterPlacement, string> = {
   footer: 'newsletter',
@@ -27,6 +34,7 @@ const TEST_ID_PREFIX: Record<NewsletterPlacement, string> = {
   checkout_success: 'checkout-newsletter',
   home_hero: 'home-newsletter',
   shop_empty: 'shop-newsletter',
+  collection_empty: 'collection-newsletter',
 };
 
 /**
