@@ -94,8 +94,8 @@ Why this shape:
    `home.igTitle`, `home.igFollowCta`, `home.igPostAlt`. PL "Obserwuj mnie na
    Instagramie", EN "Follow me on Instagram", ES "Sígueme en Instagram", DE
    "Folge mir auf Instagram". Check `src/i18n/messages.test.ts` passes.
-6. **Config**: `BEHOLD_FEED_URL` runtime var in `wrangler.jsonc` vars +
-   `.env.example` (`scripts/env-example-completeness.test.ts` enforces it).
+6. **Config**: `BEHOLD_FEED_URL` runtime secret (not in the public
+   `wrangler.jsonc`) + `.env.example` (`scripts/env-example-completeness.test.ts` enforces it).
    With the var unset, sync is a no-op and the section shows only the CTA.
 7. **Analytics (optional)**: push a `dataLayer` event `instagram_click`
    (`location: 'home_grid' | 'home_follow'`) and add it to
@@ -113,7 +113,10 @@ Why this shape:
    the Meta API both require it).
 2. Create a Behold account, connect Instagram, create a feed (6 posts, images
    and reels). Copy the feed URL.
-3. Set `BEHOLD_FEED_URL` in Cloudflare (Workers → Settings → Variables).
+3. Set `BEHOLD_FEED_URL` as a **secret**: `npx wrangler secret put BEHOLD_FEED_URL`
+   (or Workers → Settings → Variables → type *Secret*). A plain-text dashboard
+   variable is wiped by the next `wrangler deploy`, and `wrangler.jsonc` is
+   public (anyone could burn the feed's monthly views).
 
 ## Owner decisions
 
