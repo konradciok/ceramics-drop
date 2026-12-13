@@ -22,12 +22,7 @@ import type { Locale } from '@/i18n/routing';
 import { requireLocale } from '@/i18n/locale-guard';
 import { EMAIL } from '@/lib/email-addresses';
 import { STUDIO_PICKUP_ENABLED } from '@/lib/pricing';
-import {
-  HOME_EDITORIAL_DESKTOP_IMAGE,
-  HOME_EDITORIAL_MOBILE_IMAGE,
-  HOME_STORY_IMAGE,
-  EDITORIAL_IMAGES,
-} from '@/lib/editorial-images';
+import { HOME_STORY_IMAGE, EDITORIAL_IMAGES } from '@/lib/editorial-images';
 import { getHomeContent } from '@/lib/cms/home';
 import type { CmsLocale } from '@/lib/cms/types';
 
@@ -37,8 +32,8 @@ import type { CmsLocale } from '@/lib/cms/types';
 export const dynamic = 'force-dynamic';
 
 /** Committed static default for either hero slot when the CMS has no media
-    published — a warm studio-workspace shot, distinct from the editorial and
-    story photos used further down this page. */
+    published — a warm studio-workspace shot, distinct from the story photo
+    used further down this page. */
 const HOME_HERO_FALLBACK_IMAGE = EDITORIAL_IMAGES.aniaWorkspace;
 
 type Props = {
@@ -64,8 +59,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
  * messages fallback), then a row of purchasable pieces from the live drop
  * (with prices, add-to-cart on the tile), then a ceramics-first narrative: a
  * fact marquee, the drop-list signup the hero links to, the artist's practice,
- * a card per ceramic family, a 3-step how-to-buy guide, editorial imagery, the
- * latest Instagram posts, and contact.
+ * a card per ceramic family, a 3-step how-to-buy guide, the latest
+ * Instagram posts, and contact.
  */
 export default async function HomePage({ params, searchParams }: Props) {
   // Dotted paths skip the i18n middleware and reach this page with a junk
@@ -76,8 +71,6 @@ export default async function HomePage({ params, searchParams }: Props) {
   setRequestLocale(locale);
 
   const t = await getTranslations({ locale });
-  const editorialImage = HOME_EDITORIAL_MOBILE_IMAGE;
-  const editorialDesktopImage = HOME_EDITORIAL_DESKTOP_IMAGE;
   const storyImage = HOME_STORY_IMAGE;
 
   const [heroContent, products] = await Promise.all([
@@ -214,31 +207,6 @@ export default async function HomePage({ params, searchParams }: Props) {
               <h4>{t.rich(STUDIO_PICKUP_ENABLED ? 'home.craft3H' : 'home.craft3HShipOnly', richTags)}</h4>
               <p>{t(STUDIO_PICKUP_ENABLED ? 'home.craft3P' : 'home.craft3PShipOnly')}</p>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── EDITORIAL ────────────────────────────────────────────── */}
-      <section className="section editorial reveal">
-        <div className="section-inner">
-          <div className="editorial-shot">
-            {/* Art direction: horizontal interior shot on desktop, vertical on
-                mobile — same `<picture>` pattern as the HomeHero. */}
-            <picture>
-              <source
-                media="(min-width:861px)"
-                srcSet={srcSet(editorialDesktopImage.src)}
-                sizes="(min-width:861px) 720px"
-              />
-              <img
-                src={editorialImage.src}
-                srcSet={srcSet(editorialImage.src)}
-                sizes="100vw"
-                alt={t('home.editorialImageAlt')}
-                width={editorialImage.width}
-                height={editorialImage.height}
-              />
-            </picture>
           </div>
         </div>
       </section>

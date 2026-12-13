@@ -15,12 +15,6 @@ export const EDITORIAL_IMAGES = {
     width: 1920,
     height: 1080,
   },
-  homeEditorialMobile: {
-    key: 'homeEditorialMobile',
-    src: '/uploads/home-editorial-mobile.webp',
-    width: 1080,
-    height: 1350,
-  },
   photo01: { key: 'photo01', src: '/uploads/gallery-whatsapp-01.webp', width: 1152, height: 2048 },
   photo02: { key: 'photo02', src: '/uploads/gallery-whatsapp-02.webp', width: 1366, height: 2048 },
   photo03: { key: 'photo03', src: '/uploads/gallery-whatsapp-03.webp', width: 1152, height: 2048 },
@@ -38,10 +32,8 @@ export const EDITORIAL_IMAGES = {
   photo15: { key: 'photo15', src: '/uploads/gallery-whatsapp-15.webp', width: 1366, height: 2048 },
 } as const satisfies Record<string, EditorialImage>;
 
-export const HOME_EDITORIAL_DESKTOP_IMAGE = EDITORIAL_IMAGES.homeEditorialDesktop;
-export const HOME_EDITORIAL_MOBILE_IMAGE = EDITORIAL_IMAGES.homeEditorialMobile;
-/** Landscape stand-in for consumers that need a single URL (showroom JSON-LD og:image). */
-export const HOME_EDITORIAL_IMAGE = HOME_EDITORIAL_DESKTOP_IMAGE;
+/** Landscape interior shot — og:image for /sklep and /showroom. */
+export const HOME_EDITORIAL_IMAGE = EDITORIAL_IMAGES.homeEditorialDesktop;
 export const HOME_STORY_IMAGE = EDITORIAL_IMAGES.aniaMaker;
 export const STUDIO_HEAD_IMAGE = EDITORIAL_IMAGES.aniaWorkspace;
 export const STUDIO_STORY_IMAGE = EDITORIAL_IMAGES.aniaMaker;
@@ -68,7 +60,6 @@ export const GALLERY_EDITORIAL_IMAGES = [
 
 export const DIRECT_EDITORIAL_IMAGES = [
   EDITORIAL_IMAGES.homeEditorialDesktop,
-  EDITORIAL_IMAGES.homeEditorialMobile,
   EDITORIAL_IMAGES.aniaMaker,
   EDITORIAL_IMAGES.aniaWorkspace,
   EDITORIAL_IMAGES.pdpAuthor,
