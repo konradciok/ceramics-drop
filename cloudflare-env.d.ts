@@ -44,6 +44,8 @@ interface CloudflareEnv {
   SENDCLOUD_SENDER_ADDRESS_ID?: string;
   /** Override of the API base (default https://panel.sendcloud.sc/api/v3). */
   SENDCLOUD_API_URL?: string;
+  /** Behold JSON feed URL for the homepage Instagram grid (src/server/instagram-sync.ts). Unset = no sync. */
+  BEHOLD_FEED_URL?: string;
   /** Comma-separated countries checkout offers, overriding the registry flags (src/lib/delivery/destinations.ts). */
   CHECKOUT_COUNTRIES?: string;
   // Transactional email for the shipping label (Resend). STUDIO_NOTIFY_EMAIL is

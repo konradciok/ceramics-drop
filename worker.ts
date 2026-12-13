@@ -12,6 +12,7 @@ import { expireAbandonedOrders, claimExpiryLease, finalizeExpiry, cancelPaymentI
 import { sweepStalePromoRedemptions } from './src/lib/promo-reconcile';
 import { recoverBalanceOrders } from './src/server/recover-balance-orders';
 import { sweepSendcloudShipments } from './src/server/sweep-sendcloud-shipments';
+import { syncInstagramFeed } from './src/server/instagram-sync';
 import { isProbePath } from './src/lib/probe-paths';
 import { applyCatalogDegradation } from './src/lib/request-degradation';
 import { runWithRequestDegradation } from './src/lib/request-degradation-scope';
@@ -102,6 +103,18 @@ export default {
         await captureWorkerAlert(env, {
           message: 'sendcloud_sweep_error',
           level: 'error',
+          extra: { error: serializeError(err) },
+        });
+      }),
+    );
+    // Homepage Instagram grid: refreshes the R2 snapshot once a day. A failure
+    // keeps the old snapshot, so it is a warning, not an outage.
+    ctx.waitUntil(
+      syncInstagramFeed(env).catch(async (err) => {
+        console.error(JSON.stringify({ event: 'instagram_sync_error', error: serializeError(err) }));
+        await captureWorkerAlert(env, {
+          message: 'instagram_sync_error',
+          level: 'warning',
           extra: { error: serializeError(err) },
         });
       }),
