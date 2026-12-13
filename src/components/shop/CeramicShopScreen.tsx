@@ -116,19 +116,20 @@ export async function CeramicShopScreen({
   products,
   family = null,
   archive = [],
+  availabilityUnknown = false,
 }: {
   products: Product[];
   /** Validated `?rodzina=` slug, or null for the whole shop. */
   family?: CategorySlug | null;
   /** Ended-drop pieces shown between drops (`pickArchivePieces`). */
   archive?: Product[];
+  /** Sale state could not be read (Supabase outage): a drop may be live, so
+      never announce the next one. Its own signal — an empty list can't tell. */
+  availabilityUnknown?: boolean;
 }) {
   const t = await getTranslations();
   const { available, unavailable, families } = summariseCeramicShop(products, family);
   const betweenDrops = showsShopEmptyNotice(family, available.length);
-  // Sale state unread (Supabase outage): nothing reads as buyable, but a drop
-  // may be live — say so instead of announcing the next drop.
-  const availabilityUnknown = products.some((p) => p.saleState === 'unknown');
 
   return (
     <>
