@@ -800,7 +800,11 @@ body:has(.pdp-buybar.show) .footer { padding-bottom:120px; }
 /* The shop head already closes with breathing room; keep the first section tight under it. */
 .ceramic-shop-available { padding-top:clamp(8px,1.5vw,24px); }
 .ceramic-shop-available .gallery-group-head,
+.ceramic-shop-archive .gallery-group-head,
 [data-testid="ceramic-shop-families"] .gallery-group-head { margin-top:0; margin-bottom:clamp(18px,2.4vw,32px); }
+/* Between drops: the archive CTA sits on the grid's own gutter, right under it. */
+.ceramic-shop-archive .gallery { margin-top:0; padding-bottom:0; }
+.ceramic-shop-archive-cta { max-width:var(--max); margin:clamp(28px,4vw,48px) auto 0; padding:0 var(--gut); }
 
 /* ── Home — "available now" row under the hero ── */
 /* The section already carries the gutter and the bottom spacing: the gallery

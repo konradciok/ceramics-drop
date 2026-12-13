@@ -1371,7 +1371,9 @@
     "availableTitle": "Jetzt erhältlich",
     "availableTitleFiltered": "Jetzt erhältlich ({count})",
     "filterAll": "Alle",
-    "availableEmpty": "Derzeit sind online keine Stücke erhältlich. Sieh dir die Kategorien unten an oder abonniere den Newsletter, um den nächsten Drop nicht zu verpassen.",
+    "availableEmpty": "Gerade ist online nichts zu kaufen, und die nächsten Stücke sind schon in Arbeit. Melde dich an, dann sage ich dir Bescheid, sobald sie im Shop sind.",
+    "archiveTitle": "Aus dem Archiv",
+    "archiveCta": "Das ganze Archiv ansehen",
     "familiesTitle": "Kategorien",
     "familyCount": "{count, plural, one {# Stück} other {# Stücke}} · erhältlich: {available}",
     "unavailableTitle": "Gerade nicht verfügbar"

@@ -1,11 +1,17 @@
 import type { Metadata, ResolvingMetadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { CeramicShopScreen, loadCeramicShopProducts, summariseCeramicShop } from '@/components/shop/CeramicShopScreen';
+import {
+  CeramicShopScreen,
+  loadCeramicShopProducts,
+  pickArchivePieces,
+  summariseCeramicShop,
+} from '@/components/shop/CeramicShopScreen';
 import { ceramicShopSchema } from '@/lib/seo/structured-data';
 import { alternatesFor } from '@/lib/seo/urls';
 import { parseFamilyParam } from '@/lib/shop-family';
-import { CATEGORIES } from '@/lib/products';
+import { CATEGORIES, getPublicProducts } from '@/lib/products';
+import { getCeramicSaleState } from '@/lib/ceramic-sale-state';
 import { HOME_EDITORIAL_IMAGE } from '@/lib/editorial-images';
 import { SITE_URL } from '@/lib/site';
 import type { Locale } from '@/i18n/routing';
@@ -65,7 +71,14 @@ export default async function Page({ params, searchParams }: Props) {
     // known good / fail-closed); never 500 the shop on top of it.
     loadCeramicShopProducts().catch(() => []),
   ]);
-  const { families } = summariseCeramicShop(products);
+  const { available, families } = summariseCeramicShop(products);
+  // Between drops the shop shows ended-drop pieces instead of an empty grid. A
+  // stale `?rodzina=` link would blank that view, so the filter is dropped then.
+  const shownFamily = available.length > 0 ? family : null;
+  const archive =
+    available.length === 0 ? pickArchivePieces(await getPublicProducts().catch(() => [])) : [];
+  // Request-cached: the same read the loader already made, never a second query.
+  const { failed: availabilityUnknown } = await getCeramicSaleState();
   const schema = ceramicShopSchema({
     locale: locale as Locale,
     name: t('ceramicShop.metaTitle'),
@@ -78,7 +91,12 @@ export default async function Page({ params, searchParams }: Props) {
   return (
     <main>
       <JsonLd data={schema} />
-      <CeramicShopScreen products={products} family={family} />
+      <CeramicShopScreen
+        products={products}
+        family={shownFamily}
+        archive={archive}
+        availabilityUnknown={availabilityUnknown}
+      />
     </main>
   );
 }

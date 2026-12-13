@@ -1371,7 +1371,9 @@
     "availableTitle": "Available now",
     "availableTitleFiltered": "Available now ({count})",
     "filterAll": "All",
-    "availableEmpty": "No pieces are available online right now. Browse the categories below, or join the newsletter so you don’t miss the next drop.",
+    "availableEmpty": "Nothing is for sale online right now, and the next pieces are already in the works. Sign up and I'll let you know when they reach the shop.",
+    "archiveTitle": "From the archive",
+    "archiveCta": "See the whole archive",
     "familiesTitle": "Categories",
     "familyCount": "{count, plural, one {# piece} other {# pieces}} · available: {available}",
     "unavailableTitle": "Not available right now"

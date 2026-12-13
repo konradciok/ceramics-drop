@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { registryProducts, VISIBLE_CATEGORY_ORDER } from '@/lib/products';
-import { summariseCeramicShop } from './CeramicShopScreen';
+import { ARCHIVE_PICK_COUNT, pickArchivePieces, summariseCeramicShop } from './CeramicShopScreen';
 
 const onSale = (ids: string[]) =>
   registryProducts().map((p) => ({ ...p, onlineAvailable: ids.includes(p.id), sold: !ids.includes(p.id) }));
@@ -104,5 +104,39 @@ describe('summariseCeramicShop — family filter (/sklep?rodzina=)', () => {
   it('treats null as no filter (the full shop)', () => {
     const products = onSale(['k01']);
     expect(summariseCeramicShop(products, null)).toEqual(summariseCeramicShop(products));
+  });
+});
+
+describe('pickArchivePieces (/sklep between drops)', () => {
+  // Every piece in an ended drop, half of them sold; one piece still "current".
+  const archive = () =>
+    registryProducts().map((p, i) => ({
+      ...p,
+      dropTier: i === 0 ? ('current' as const) : ('archive' as const),
+      sold: i % 2 === 0,
+    }));
+
+  it('picks up to 12 ended-drop pieces, never a current one', () => {
+    const picked = pickArchivePieces(archive(), '2026-12-13');
+    expect(picked).toHaveLength(ARCHIVE_PICK_COUNT);
+    expect(picked.every((p) => p.dropTier === 'archive')).toBe(true);
+    expect(new Set(picked.map((p) => p.id)).size).toBe(ARCHIVE_PICK_COUNT);
+  });
+
+  it('keeps the same pick all day and changes it the next day', () => {
+    const ids = (day: string) => pickArchivePieces(archive(), day).map((p) => p.id);
+    expect(ids('2026-12-13')).toEqual(ids('2026-12-13'));
+    expect(ids('2026-12-14')).not.toEqual(ids('2026-12-13'));
+  });
+
+  it('never offers a cart: unsold pieces get the showroom badge, sold ones keep theirs', () => {
+    for (const p of pickArchivePieces(archive(), '2026-12-13')) {
+      expect(p.sold || p.showroom).toBe(true);
+      if (p.sold) expect(p.showroom).toBeFalsy();
+    }
+  });
+
+  it('is empty when there is no ended drop', () => {
+    expect(pickArchivePieces(registryProducts().map((p) => ({ ...p, dropTier: 'current' as const })))).toEqual([]);
   });
 });

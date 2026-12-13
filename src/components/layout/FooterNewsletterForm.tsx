@@ -14,17 +14,19 @@ type Status = 'idle' | 'submitting' | 'done' | 'error';
  * Where the form renders. `footer` (every page, dark espresso column) is the
  * default; the others are the light-surface drop-list signups placed where
  * demand is lost: `sold_pdp` (every sold PDP), `checkout_success` (the
- * thank-you page after a paid order) and `home_hero` (the home band the hero's
- * secondary action points at). The placement rides on the analytics event and
- * prefixes the test ids so two forms on one page stay addressable.
+ * thank-you page after a paid order), `home_hero` (the home band the hero's
+ * secondary action points at) and `shop_empty` (/sklep between drops). The
+ * placement rides on the analytics event and prefixes the test ids so two
+ * forms on one page stay addressable.
  */
-export type NewsletterPlacement = 'footer' | 'sold_pdp' | 'checkout_success' | 'home_hero';
+export type NewsletterPlacement = 'footer' | 'sold_pdp' | 'checkout_success' | 'home_hero' | 'shop_empty';
 
 const TEST_ID_PREFIX: Record<NewsletterPlacement, string> = {
   footer: 'newsletter',
   sold_pdp: 'pdp-newsletter',
   checkout_success: 'checkout-newsletter',
   home_hero: 'home-newsletter',
+  shop_empty: 'shop-newsletter',
 };
 
 /**
