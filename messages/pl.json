@@ -1367,7 +1367,9 @@
     "availableTitle": "Dostępne teraz",
     "availableTitleFiltered": "Dostępne teraz ({count})",
     "filterAll": "Wszystkie",
-    "availableEmpty": "Żadna praca nie jest teraz dostępna online. Zajrzyj do kategorii poniżej albo zapisz się do newslettera, żeby nie przegapić kolejnego dropu.",
+    "availableEmpty": "Teraz nic nie czeka na zakup online, a kolejne prace są już w przygotowaniu. Zapisz się, a dam Ci znać, kiedy trafią do sklepu.",
+    "archiveTitle": "Z archiwum",
+    "archiveCta": "Zobacz całe archiwum",
     "familiesTitle": "Kategorie",
     "familyCount": "{count, plural, one {# praca} few {# prace} other {# prac}} · dostępne: {available}",
     "unavailableTitle": "Teraz niedostępne"
