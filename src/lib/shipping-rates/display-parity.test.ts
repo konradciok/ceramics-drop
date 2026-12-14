@@ -5,7 +5,7 @@
    landing page. These tests feed every surface a bundle in which NO rate equals
    its code default, so a surface still reading a constant cannot pass. */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Locale } from '@/i18n/routing';
 import { PRINT_COUNTRIES, type InternationalShippingRates } from '@/lib/print-shipping';
@@ -187,7 +187,9 @@ describe('display surfaces never read the shipping constants', () => {
     const root = join(__dirname, '../../..');
     const offenders = walk(join(root, 'src'))
       .filter((file) => NAMES.test(readFileSync(file, 'utf8')))
-      .map((file) => relative(root, file))
+      // Normalize to forward slashes: the allow-list is written POSIX-style and
+      // path.relative() yields backslashes on Windows.
+      .map((file) => relative(root, file).split(sep).join('/'))
       .filter((file) => !ALLOWED.has(file));
     expect(offenders).toEqual([]);
   });
