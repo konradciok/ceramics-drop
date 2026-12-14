@@ -108,6 +108,18 @@ export function stripServerUserAgent(event: SentryEvent): SentryEvent {
   return event;
 }
 
+/**
+ * True when every stack frame of every exception comes from `<anonymous>` —
+ * code run through eval / new Function. Our webpack bundles and GTM tags all
+ * load from real URLs, so such a stack belongs to a script a browser extension
+ * or automation tool injected (CERAMICS-DROP-3A: an `addEventListener` hook
+ * recursing into itself). Events with no frames are kept.
+ */
+export function isInjectedScriptError(event: SentryEvent): boolean {
+  const frames = (event.exception?.values ?? []).flatMap((v) => v.stacktrace?.frames ?? []);
+  return frames.length > 0 && frames.every((f) => f.filename === '<anonymous>');
+}
+
 /** Shared Sentry init options for all Next.js runtimes. */
 export function getBaseSentryOptions(): Partial<NodeOptions & EdgeOptions & BrowserOptions> {
   if (!dsn) {
@@ -125,7 +137,7 @@ export function getBaseSentryOptions(): Partial<NodeOptions & EdgeOptions & Brow
     release: process.env.NEXT_PUBLIC_APP_VERSION,
     tracesSampleRate: isDev ? 1.0 : 0.1,
     sendDefaultPii: false,
-    beforeSend: scrubSentryEvent,
+    beforeSend: (event) => (isInjectedScriptError(event) ? null : scrubSentryEvent(event)),
     ignoreErrors: [
       // Android WebView GC artifact from GTM/GA4 keyboard telemetry — not our code.
       /Java object is gone/,

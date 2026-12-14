@@ -155,6 +155,20 @@ describe('getBaseSentryOptions', () => {
     }
   });
 
+  it('drops errors whose whole stack is injected <anonymous> code, keeps ours (CERAMICS-DROP-3A)', async () => {
+    const { beforeSend } = await load({ NODE_ENV: 'production' });
+    const withFrames = (...filenames: string[]) =>
+      ({
+        exception: {
+          values: [{ type: 'RangeError', value: 'Maximum call stack size exceeded', stacktrace: { frames: filenames.map((filename) => ({ filename })) } }],
+        },
+      }) as never;
+
+    expect(beforeSend!(withFrames('<anonymous>', '<anonymous>'), {})).toBeNull();
+    expect(beforeSend!(withFrames('<anonymous>', 'https://anna-ciok.studio/_next/static/chunks/app.js'), {})).not.toBeNull();
+    expect(beforeSend!({ exception: { values: [{ type: 'Error', value: 'no stack' }] } } as never, {})).not.toBeNull();
+  });
+
   it('does not send from local dev unless NEXT_PUBLIC_SENTRY_SEND_IN_DEV=1 (keeps E2E/dev runs out of the prod project)', async () => {
     expect((await load({ NODE_ENV: 'development', NEXT_PUBLIC_SENTRY_SEND_IN_DEV: undefined })).enabled).toBe(false);
     expect((await load({ NODE_ENV: 'development', NEXT_PUBLIC_SENTRY_SEND_IN_DEV: '1' })).enabled).toBe(true);
